@@ -81,7 +81,8 @@ ribbon and red on the map until its next ordinary call or until its user
 ends the emergency at the radio (`emergency-end`), because only its
 user can leave the radio's emergency mode (*Dismiss* takes it off by hand);
 on *End emergency* it can get a text in German or English (Server settings
-→ Emergency). The **SDS** page marks a
+→ Emergency), and an emergency that dispatch ended can leave the list by
+itself after a set number of minutes. The **SDS** page marks a
 text message *late* when its station kept it while this server could not be
 reached, with the time the station received it (`sds-time`). A text message
 to a talkgroup reaches the group's radios on every station (`group-sds`).
