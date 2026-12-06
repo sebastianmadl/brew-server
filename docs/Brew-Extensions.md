@@ -111,6 +111,7 @@ to a Basestation that named the capability in its last `SERVICE_BTS_INFO`
 | `0x23` | `SERVICE_CALL_NETWORK` | both | `mni` | `mni` |
 | `0x24` | `SERVICE_ISSI_CHECK` | Basestation → server → Basestation | `issi-check` | – |
 | `0x2A` | `SERVICE_EMERGENCY_CLEAR` | server → Terminal app → server (12.4) | `emergency-clear` (Terminal logins only) | – |
+| `0x2B` | `SERVICE_SDS_TIME` | Basestation → server (12j) | `sds-time` | – |
 
 A minimal server can implement `bts-info` and `handover-v1` alone (announced
 reselection), and add the others one by one; each is independent except where
@@ -1209,6 +1210,32 @@ an app of this network can join groups of a linked network.
   Basestation that goes away.
 - A terminal that never sent `SERVICE_MS_NETWORK` gets none of these messages,
   and its `SERVICE_GROUP_NETWORK` / `SERVICE_CALL_NETWORK` are ignored.
+
+## 12j. Time of a late SDS (`sds-time`)
+
+A Basestation may keep text SDS that its radios send towards the network
+while the Brew connection is down, and send them once it is back (FlowStation
+does: text messaging only, protocol identifiers `0x02`, `0x09` and the
+SDS-TRANSFER of `0x82` / `0x89`, ETSI TS 100 392-2 V3.10.1 clauses 29.4.3.8
+and 29.4.3.9; at most 200 messages, none older than 30 minutes). Such an SDS
+goes out like any other (`CALL_STATE_SHORT_TRANSFER`, then the SDS frame), so
+every server takes it.
+
+**Only to a server that offers `sds-time`**, the Basestation sends right
+after the SDS frame:
+
+| | |
+|---|---|
+| Message type | `SERVICE_SDS_TIME` = `0x2B`, class `CLASS_SERVICE` (`0xF4`), NUL-terminated JSON |
+| JSON | `{"uuid":"<session of the SDS>","received_ms":1796565698000}` |
+| `received_ms` | Unix time in milliseconds at which the Basestation received the SDS from the radio |
+
+The server keeps the time with the SDS and shows it in the SDS log (marked
+"late") next to the time the SDS reached it. It takes the message only from
+a Basestation login, for an SDS that reached it within the last minute, and
+only a time before the arrival and at most a day back; the first time named
+for an SDS stays. Routing and delivery of the SDS do not change, and nothing
+is added to the SDS itself. Unknown fields are ignored.
 
 ## 12c. Fleet Control (`fleet-control`)
 

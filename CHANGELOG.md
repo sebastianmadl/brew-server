@@ -2,6 +2,21 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.25 (late text SDS keep their time, update lost in a station restart) changes:
+
+- **Time of a late text SDS.** A FlowStation from v0.7.3 on keeps the text SDS
+  its radios send while this server cannot be reached, and sends them once
+  the link is back. With the new Brew extension `sds-time` it names the time
+  it received each of them; the SDS log shows that time with a *late* mark
+  (the tooltip has the time it arrived here). Delivery does not change.
+  Protocol in docs/Brew-Extensions.md 12j.
+- **Fleet Control: an update that did not survive a restart of the station**
+  (power lost, service restarted by hand) no longer stays on its last step,
+  for example "Build 76 %", for ever. A station that says hello while an
+  update is shown as running and sends no progress within a minute gets the
+  update marked as failed ("interrupted: the station restarted during the
+  update"), in a run with the usual alarm line, and can be updated again.
+
 Version 1.22.24 (end an app's emergency from the dashboard) changes:
 
 - **End emergency.** Each entry of the red emergency ribbon now has an

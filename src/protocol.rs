@@ -195,6 +195,15 @@ pub const SERVICE_EMERGENCY_CLEAR: u8 = 0x2A;
 /// Name of that extension in `X-Brew-Extensions`.
 pub const EXT_EMERGENCY_CLEAR: &str = "emergency-clear";
 
+/// `CLASS_SERVICE` type of the `sds-time` extension (Basestation → server):
+/// `{"uuid":"<session>","received_ms":N}` right after an SDS the station
+/// kept while this server could not be reached. `received_ms` is the Unix
+/// time in milliseconds at which the station received the SDS from the radio.
+pub const SERVICE_SDS_TIME: u8 = 0x2B;
+
+/// Name of that extension in `X-Brew-Extensions`.
+pub const EXT_SDS_TIME: &str = "sds-time";
+
 /// Builds a `CLASS_SERVICE` message: class, type, NUL-terminated JSON.
 pub fn build_service(service_type: u8, json: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(3 + json.len());

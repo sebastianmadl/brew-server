@@ -1043,7 +1043,7 @@ function sdsNetList(){const st=D.status,q=UI.filter.sds||'';
   return st.recent_sds.filter(s=>kindOk('sdsk',s.protocol_id)&&match(q,s.source,s.destination,nameOf(s.source),nameOf(s.destination),s.from_network,(s.to_networks||[]).join(' ')));}
 function sdsNetTable(list){const nc=hasNet(list);
   return `<table><thead><tr><th>Time</th><th>Kind</th><th>From</th><th>To</th>${nc?'<th>Network</th>':''}<th>Reports</th></tr></thead><tbody>
-  ${list.map(s=>`<tr><td class="m">${tmd(s.at_ms)}</td><td>${sdsChip(s.protocol_id)||'<span class="mut">—</span>'}</td><td>${issiCell(s.source)}</td><td>${issiCell(s.destination)}</td>${nc?`<td>${netChips(s)}</td>`:''}<td class="num">${s.reports}</td></tr>`).join('')||`<tr><td colspan="${nc?6:5}" class="mut">No SDS yet</td></tr>`}</tbody></table>`;}
+  ${list.map(s=>`<tr><td class="m">${tmd(s.received_ms||s.at_ms)}${s.received_ms?` <span class="chip i" title="Sent while the server could not be reached. The station received it at ${tmd(s.received_ms)} and passed it on at ${tmd(s.at_ms)}.">late</span>`:''}</td><td>${sdsChip(s.protocol_id)||'<span class="mut">—</span>'}</td><td>${issiCell(s.source)}</td><td>${issiCell(s.destination)}</td>${nc?`<td>${netChips(s)}</td>`:''}<td class="num">${s.reports}</td></tr>`).join('')||`<tr><td colspan="${nc?6:5}" class="mut">No SDS yet</td></tr>`}</tbody></table>`;}
 const sdsTeleOn=()=>can('tsds')&&Array.isArray(D.tele);
 function sdsTeleAll(){return D.tele.flatMap(s=>(s.recent_sds_out||[]).map(x=>({...x,bts:s.id}))).sort((a,b)=>b.at_ms-a.at_ms).slice(0,100);}
 function sdsTeleList(){const q=UI.filter.sds||'';

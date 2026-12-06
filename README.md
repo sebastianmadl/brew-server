@@ -73,6 +73,16 @@ the registered radios with their cell and RSSI (the uplink level at the
 station's SDR in dBFS, from `SERVICE_RSSI` or the station's telemetry link). The
 **Calls** page keeps the calling radio's mean RSSI of every call in *Recent
 calls*.
+The red **emergency ribbon** lists every running emergency with an *End
+emergency* button: an app that supports `emergency-clear` switches its SOS
+off and confirms, a radio's station ends the emergency call (*Clear
+emergency* under Radio actions goes the same way). The **SDS** page marks a
+text message *late* when its station kept it while this server could not be
+reached, with the time the station received it (`sds-time`). A text message
+to a talkgroup reaches the group's radios on every station (`group-sds`).
+Talkgroup **pools** can follow a schedule, a group can name the radios that
+may talk on it (the others listen), and ISSI groups collect radios for the
+access lists.
 **Parrot** is a number radios call to hear themselves back
 ([docs/Parrot.md](docs/Parrot.md)). Apps such as TetraLink log in as
 Terminal or Basestation and get the group access verdicts, Multi Network and
@@ -92,7 +102,8 @@ capability, so older stations and servers keep working.
   as a run with progress (one by one, in groups or all at once). A normal
   update keeps each station on its own repository and branch; a live update
   builds from the Updates repo of the server settings while the radio stays
-  on.
+  on. An update that does not survive a restart of the station (power lost)
+  is marked as failed and can be started again.
 - **Maintenance banner and restart**, from the server.
 - **Station config**: read and change cells, neighbours, reselection values,
   Brew, telemetry, update source and single values of the config file (never
@@ -165,5 +176,5 @@ favicon) are in [assets/logo/](assets/logo/).
 ## Credits
 
 - Joaquin EA5GVK
-- Sebastian OE4SXM ([sebastianmadl](https://github.com/sebastianmadl)) -- the brew-server logo, late entry, carrier registry, handover and individual calls between Basestations, the Brew extensions, dashboard redesign, Routing page and talkgroup pools, login and accounts pages, ISSI and GSSI directory, group access and RX only (`group-access`), Multi Network (bridges to other networks, visitors, `issi-check`, `mni`), Fleet Control (managing the Basestations from the server), the map rework (markers, docking, tracks, DMO positions), Parrot, RSSI per radio, the apps as Terminal and Basestation logins, the Fleet Control RF kill switch
+- Sebastian OE4SXM ([sebastianmadl](https://github.com/sebastianmadl)) -- the brew-server logo, late entry, carrier registry, handover and individual calls between Basestations, the Brew extensions, dashboard redesign, Routing page and talkgroup pools, login and accounts pages, ISSI and GSSI directory, group access and RX only (`group-access`), Multi Network (bridges to other networks, visitors, `issi-check`, `mni`), Fleet Control (managing the Basestations from the server), the map rework (markers, docking, tracks, DMO positions), Parrot, RSSI per radio, the apps as Terminal and Basestation logins, the Fleet Control RF kill switch, group SDS between stations, talkers per group and ISSI groups, ending an emergency from the dashboard (`emergency-clear`), late text SDS with their time (`sds-time`)
 - David Harcus MM7FDM
