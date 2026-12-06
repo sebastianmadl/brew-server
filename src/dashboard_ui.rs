@@ -188,6 +188,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;height:1
 .emg{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--danger);color:#fff;padding:10px 28px;font-weight:700}
 .emg.on{display:flex}
 .emg .c{background:rgba(255,255,255,.2);border-radius:5px;padding:2px 8px;font-weight:600;font-size:13px}
+.emg .c{display:inline-flex;align-items:center;gap:8px}.emg-end{background:#fff;color:var(--danger);border:0;border-radius:4px;padding:2px 8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.emg-end:hover{background:#ffe1e1}
 
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
 .tile{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow),var(--hair);cursor:default}
@@ -721,8 +722,18 @@ async function refreshFast(){
   $('live').className='pill'+(ok?'':' d');$('live').lastChild.textContent=ok?'Live':'Offline';
   if(['sip','sms','ha'].includes(UI.page)&&can(UI.page))loadPageData(UI.page,false);
   $('emg').classList.toggle('on',D.emg.length>0);
-  $('emg-list').innerHTML=D.emg.map(e=>`<span class="c">ISSI ${e.issi}${e.destination!=null?' → '+e.destination:''}${e.bts?' · '+esc(e.bts):''}</span>`).join('');
+  $('emg-list').innerHTML=D.emg.map(e=>`<span class="c">ISSI ${e.issi}${nameOf(e.issi)?' · '+esc(nameOf(e.issi)):''}${e.destination!=null?' → '+e.destination:''}${e.bts?' · '+esc(e.bts):''}${mayRadio()&&!e.remote?`<button class="emg-end" onclick="emgEnd(${e.issi})" title="End this emergency">End emergency</button>`:''}</span>`).join('');
   render();
+}
+// "End emergency" in the red ribbon (POST /api/emergencies/clear, right "DGNA & Radio actions" sending).
+const EMG_RESULT={sent:'The app was told to end its SOS.',unsupported:'Emergency call ended. This app does not know the remote stop and may send again at once.',station:'Sent to the station: alarm cleared and emergency call ended. The radio itself can transmit again.',no_control:'Emergency call ended. The station of this radio has no control connection here, so its alarm stays until the radio stops.',remote:'This emergency belongs to another server and is ended there.',not_found:'This radio is not registered here and has no emergency here.'};
+async function emgEnd(issi){
+  const n=nameOf(issi);
+  if(!confirm(`End the emergency of ISSI ${issi}${n?' ('+n+')':''}? Its emergency call ends.`))return;
+  try{const r=await postJ('/api/emergencies/clear',{issi});
+    alert((EMG_RESULT[r.result]||r.result)+(r.result==='sent'?(r.cleared===true?' The app confirmed it.':r.cleared===false?' The app reports that no SOS was active.':' No confirmation from the app yet.'):''));
+  }catch(e){alert('End emergency failed: '+e.message);}
+  refreshFast();
 }
 async function refreshSlow(){
   if(document.body.classList.contains('locked'))return;

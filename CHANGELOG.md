@@ -2,6 +2,19 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.24 (end an app's emergency from the dashboard) changes:
+
+- **End emergency.** Each entry of the red emergency ribbon now has an
+  *End emergency* button (with a question first) for users with the right
+  "DGNA & Radio actions" sending. For an app (Terminal login) that supports
+  the new Brew extension `emergency-clear`, the app switches its SOS off and
+  confirms it; the dashboard says so. For a radio at a FlowStation the
+  station gets *Clear emergency* over the control channel. In both cases the
+  running emergency call ends, so the group is free again. An older app does
+  not know the stop and may send again at once; the dashboard says that too.
+  Emergencies of another server are ended there and show no button. Needs
+  nothing on the config; protocol in docs/Brew-Extensions.md 12.4.
+
 Version 1.22.23 (a station keeps its telemetry after a quick reconnect) changes:
 
 - **A station that reconnects its telemetry link quickly no longer goes

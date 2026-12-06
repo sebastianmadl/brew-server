@@ -180,6 +180,9 @@ pub async fn handle_packet(state: Arc<AppState>, source: ClientId, raw: Vec<u8>)
         BrewMessage::Service(svc) if svc.service_type == protocol::SERVICE_GROUP_ACCESS => {
             crate::group_access::handle_terminal_request(&state, source).await;
         }
+        BrewMessage::Service(svc) if svc.service_type == protocol::SERVICE_EMERGENCY_CLEAR => {
+            crate::emergency::handle_service(&state, source, &svc.json_data).await;
+        }
         BrewMessage::Service(svc) if svc.service_type == protocol::SERVICE_MS_NETWORK => {
             crate::visitors::handle_ms_network(&state, source, &svc.json_data).await;
         }
