@@ -14,6 +14,9 @@ Version 1.22.24 (end an app's emergency from the dashboard) changes:
   not know the stop and may send again at once; the dashboard says that too.
   Emergencies of another server are ended there and show no button. Needs
   nothing on the config; protocol in docs/Brew-Extensions.md 12.4.
+- **Clear emergency under Radio actions** goes the same way now: with an
+  ISSI the server finds the app or the radio's station itself; 0 still clears
+  every emergency on the station picked.
 
 Version 1.22.23 (a station keeps its telemetry after a quick reconnect) changes:
 

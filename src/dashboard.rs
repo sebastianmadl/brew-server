@@ -1976,7 +1976,14 @@ async function ctlSend(id,body,resultId){
 }
 function hexToBytes(hex){hex=(hex||'').replace(/\s+/g,'');const out=[];for(let i=0;i<hex.length-1;i+=2)out.push(parseInt(hex.substr(i,2),16)||0);return out;}
 function ctlKick(id,s){ctlSend(id,{action:'KickMs',issi:Number($(s+'_kick_issi').value||0)},s+'_result');}
-function ctlClearEmergency(id,s){ctlSend(id,{action:'ClearEmergency',issi:Number($(s+'_clr_issi').value||0)},s+'_result');}
+async function ctlClearEmergency(id,s){const issi=Number($(s+'_clr_issi').value||0),old=()=>ctlSend(id,{action:'ClearEmergency',issi},s+'_result');
+  if(!issi)return old();
+  try{const r=await fetch('/api/emergencies/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({issi})});
+    if(!r.ok){$(s+'_result').textContent='Error: '+(await r.text());return;}
+    const j=await r.json();if(j.result==='not_found')return old();
+    $(s+'_result').textContent='OK: '+j.result+(j.cleared===true?' (confirmed by the app)':'');
+  }catch(e){$(s+'_result').textContent='Error: '+e;}
+  refreshEmergencies();}
 function ctlDgna(id,s){ctlSend(id,{action:'Dgna',issi:Number($(s+'_dgna_issi').value||0),gssi:Number($(s+'_dgna_gssi').value||0),mnemonic:null,attachment_mode:Number($(s+'_dgna_mode').value||0),attach:$(s+'_dgna_attach').checked},s+'_result');}
 function ctlAddLiveSds(id,s){ctlSend(id,{action:'AddLiveSds',text:$(s+'_sds_text').value,protocol_id:10,source_issi:Number($(s+'_sds_issi').value||0),repeat_count:Number($(s+'_sds_repeat').value||0)},s+'_result');}
 function ctlClearLiveSds(id,s){ctlSend(id,{action:'ClearLiveSds'},s+'_result');}
