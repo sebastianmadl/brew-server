@@ -76,7 +76,11 @@ calls*.
 The red **emergency ribbon** lists every running emergency with an *End
 emergency* button: an app that supports `emergency-clear` switches its SOS
 off and confirms, a radio's station ends the emergency call (*Clear
-emergency* under Radio actions goes the same way). The **SDS** page marks a
+emergency* under Radio actions goes the same way). A radio stays in the
+ribbon and red on the map until its next ordinary call, because only its
+user can leave the radio's emergency mode (*Dismiss* takes it off by hand);
+on *End emergency* it can get a text in German or English (Server settings
+→ Emergency). The **SDS** page marks a
 text message *late* when its station kept it while this server could not be
 reached, with the time the station received it (`sds-time`). A text message
 to a talkgroup reaches the group's radios on every station (`group-sds`).
