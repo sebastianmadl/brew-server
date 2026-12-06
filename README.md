@@ -77,7 +77,8 @@ The red **emergency ribbon** lists every running emergency with an *End
 emergency* button: an app that supports `emergency-clear` switches its SOS
 off and confirms, a radio's station ends the emergency call (*Clear
 emergency* under Radio actions goes the same way). A radio stays in the
-ribbon and red on the map until its next ordinary call, because only its
+ribbon and red on the map until its next ordinary call or until its user
+ends the emergency at the radio (`emergency-end`), because only its
 user can leave the radio's emergency mode (*Dismiss* takes it off by hand);
 on *End emergency* it can get a text in German or English (Server settings
 → Emergency). The **SDS** page marks a
