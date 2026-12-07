@@ -2,6 +2,18 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.32 (station's status acknowledgement and emergency settings in Fleet Control) changes:
+
+- **Fleet Control: the station's status acknowledgement and its emergency settings.**
+  The config form of a station has two new cards. *Status at the station*:
+  the switch *Acknowledge a status* (`[status] ack` of the station, needs
+  FlowStation v0.7.5 or newer). *Emergency at the station*: send the
+  emergency status to the Brew server, the station's own Telegram alert and
+  after how many seconds an alarm ends (`[emergency]`). The values are read
+  from the station's config file and go to it as single values, so the
+  station needs no update for the form; they are applied like every other
+  change (check, restart, undo when the station does not come back).
+
 Version 1.22.31 (a status to several radios and talkgroups, the status list folds) changes:
 
 - **A status you send becomes the radio's status once it is acknowledged.**
