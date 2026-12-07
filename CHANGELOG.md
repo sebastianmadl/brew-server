@@ -2,6 +2,24 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.31 (a status to several radios and talkgroups, the status list folds) changes:
+
+- **A status you send becomes the radio's status once it is acknowledged.**
+  Send a status to a radio and it answers (a radio through its station
+  with `[status] ack` on there, an app by itself): the list of last
+  statuses, the Radios list and the map popup then show that status (the
+  Status page marks it *assigned*). Without an answer, with an error or for a talkgroup nothing
+  changes.
+- **Send a status to several at once.** The dialog has the chip fields of
+  the block list and the pools: *Radios* (ISSI, call sign or Directory
+  name) and *Talkgroups* (GSSI or group name). One status goes to every
+  entry; what could not be sent stays in the dialog with the reason. A
+  status to a talkgroup reaches every radio on it as an incoming status and
+  does not change their own.
+- **The status list folds away.** A click on the head of the *Status list*
+  card hides the list, so the radios come first on a phone. The browser
+  remembers it; *Add status*, *Import*, *Settings* and *CSV* stay in reach.
+
 Version 1.22.30 (Status page of its own) changes:
 
 - **Status has its own page.** The status list, the last status of every
