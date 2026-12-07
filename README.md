@@ -86,7 +86,7 @@ itself after a set number of minutes. The **SDS** page marks a
 text message *late* when its station kept it while this server could not be
 reached, with the time the station received it (`sds-time`). A text message
 to a talkgroup reaches the group's radios on every station (`group-sds`).
-**Status messages**: the SDS Center's *Status* tab names the pre-coded status
+**Status messages**: the *Status* page (menu entry below the SMS Center) names the pre-coded status
 numbers of the network, shows the last status of every radio and sends a
 status; between stations and to apps a status arrives as a status
 (`status-msg`).

@@ -2,6 +2,13 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.30 (Status page of its own) changes:
+
+- **Status has its own page.** The status list, the last status of every
+  radio, the history and *Send a status* moved out of the SMS Center to
+  their own menu entry *Status*, right below it. Whoever may see the SMS
+  Center sees it; nothing has to be set again.
+
 Version 1.22.29 (pre-coded status messages) changes:
 
 - **Status list.** SDS Center has a new tab *Status*: give the status numbers
