@@ -2,6 +2,14 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.33 (reset the status of a radio) changes:
+
+- **Status page: reset the status of one radio.** The list *Last status of
+  the radios* has a *Reset* button per radio (for whoever may send a
+  status). The radio then has no status on the page and in the Radios list
+  until it sends the next one. Nothing is sent to the radio and the history
+  stays.
+
 Version 1.22.32 (station's status acknowledgement and emergency settings in Fleet Control) changes:
 
 - **Fleet Control: the station's status acknowledgement and its emergency settings.**
