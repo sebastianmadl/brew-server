@@ -41,6 +41,18 @@ pub struct Hello {
     /// `rf-standby-v1`: radio stack suspended, transmitter off (older stations: false).
     #[serde(default)]
     pub rf_standby: bool,
+    /// `pluto-reboot-v1`: Pluto SDRs the station can reboot (older stations: none).
+    #[serde(default)]
+    pub plutos: Vec<PlutoInfo>,
+}
+
+/// A Pluto SDR of a station (`pluto-reboot-v1`): its address from the station's SDR
+/// device (`uri=ip:<host>`) and the cells on it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlutoInfo {
+    pub host: String,
+    #[serde(default)]
+    pub cells: Vec<u8>,
 }
 
 /// One station in the Fleet Manager.
@@ -83,6 +95,9 @@ pub struct Station {
     /// from its last hello. Shown as "Standby" while the control channel is up.
     #[serde(default)]
     pub rf_standby: bool,
+    /// `pluto-reboot-v1`: the station's Pluto SDRs from its last hello.
+    #[serde(default)]
+    pub plutos: Vec<PlutoInfo>,
 }
 
 /// Maintenance flag of a station (the station's own copy runs out at the same time).
@@ -112,6 +127,8 @@ pub const MAINTENANCE_CAPABILITY: &str = "maintenance-v1";
 pub const RESTART_CAPABILITY: &str = "restart-v1";
 /// RF kill switch (`SetRfStandby`, `rf_standby` in the hello).
 pub const RF_STANDBY_CAPABILITY: &str = "rf-standby-v1";
+/// Reboot of the station's Pluto SDRs over SSH (`RebootPluto`, `plutos` in the hello).
+pub const PLUTO_REBOOT_CAPABILITY: &str = "pluto-reboot-v1";
 
 /// Result of the last update check of a station.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -392,6 +409,7 @@ impl Fleet {
             restart: None,
             cfg: entry.as_ref().map(|s| s.cfg.clone()).unwrap_or_default(),
             rf_standby: h.rf_standby,
+            plutos: h.plutos.clone(),
         };
         // RF switched off or on (from here or on the station itself). Starting again is a
         // service restart, so "on" comes with the first hello of the new process.
@@ -547,6 +565,14 @@ impl Fleet {
 
     /// The RF kill switch was accepted by `id` (logged with the user; the station's next
     /// hello confirms the state).
+    pub fn pluto_sent(&mut self, id: &str, hosts: &[String], user: Option<&str>, now_ms: u64, names: &dyn Fn(&str) -> Option<String>) {
+        let Some(s) = self.data.stations.get(id) else { return };
+        let label = label(names, id, s.brew_login.as_deref());
+        let which = if hosts.is_empty() { "all Pluto SDRs".to_string() } else { format!("Pluto SDR {}", hosts.join(", ")) };
+        self.push(now_ms, id, label.clone(), user, "pluto", format!("Basestation {label}: restart of {which} (service restarts when back)"));
+        self.save();
+    }
+
     pub fn rf_sent(&mut self, id: &str, standby: bool, user: Option<&str>, now_ms: u64, names: &dyn Fn(&str) -> Option<String>) {
         let Some(s) = self.data.stations.get(id) else { return };
         let label = label(names, id, s.brew_login.as_deref());
@@ -1247,6 +1273,54 @@ pub async fn api_rf(
     axum::Json(serde_json::json!({"ok": true})).into_response()
 }
 
+#[derive(Deserialize)]
+pub struct PlutoRequest {
+    pub id: String,
+    /// Addresses from the station's `plutos` (empty = all of the station's).
+    #[serde(default)]
+    pub hosts: Vec<String>,
+    #[serde(default)]
+    pub during_call: bool,
+}
+
+/// `POST /api/fleet/pluto` `{"id", "hosts", "during_call"}` (Fleet Control
+/// management): reboot Pluto SDRs of the station over SSH; the station restarts
+/// its service when they are back. Answers `{"ok": true, "message"}` with the
+/// station's outcome per Pluto.
+pub async fn api_pluto(
+    axum::extract::State(state): axum::extract::State<std::sync::Arc<crate::state::AppState>>,
+    headers: axum::http::HeaderMap,
+    axum::Json(req): axum::Json<PlutoRequest>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let a = crate::dashboard::access(&state, &headers);
+    if !a.manages_fleet() {
+        return refuse();
+    }
+    if !has_capability(&state, &req.id, PLUTO_REBOOT_CAPABILITY) {
+        return (axum::http::StatusCode::BAD_REQUEST, "This station cannot restart a Pluto SDR (needs pluto-reboot-v1)").into_response();
+    }
+    let known: Vec<String> = state.fleet.lock().unwrap_or_else(|e| e.into_inner()).stations().iter().find(|s| s.id == req.id).map(|s| s.plutos.iter().map(|p| p.host.clone()).collect()).unwrap_or_default();
+    if let Some(h) = req.hosts.iter().find(|h| !known.contains(h)) {
+        return (axum::http::StatusCode::BAD_REQUEST, format!("{h} is not a Pluto SDR of this station")).into_response();
+    }
+    let cmd = crate::control::ControlCommand::RebootPluto { handle: 0, hosts: req.hosts.clone(), during_call: req.during_call };
+    let message = match crate::control::send_command(&state, &req.id, cmd).await {
+        Ok(Some(crate::control::ControlResponse::CommandResult { ok: true, message, .. })) => message,
+        Err(crate::control::SendError::Timeout) => return (axum::http::StatusCode::GATEWAY_TIMEOUT, "No answer from the station within 30 s").into_response(),
+        other => {
+            if let Err(r) = station_answer(other) {
+                return r;
+            }
+            String::new()
+        }
+    };
+    let names = crate::control::station_names(&state);
+    state.fleet.lock().unwrap_or_else(|e| e.into_inner()).pluto_sent(&req.id, &req.hosts, a.user.as_deref(), now_ms(), &|k| names.get(k).cloned());
+    state.monitor.emit("fleet_changed", serde_json::json!({"id": req.id}));
+    axum::Json(serde_json::json!({"ok": true, "message": message})).into_response()
+}
+
 /// Background driver of update runs: every 2 s advance the run and send the
 /// `StartUpdate` commands it asks for. Runs for the whole server lifetime, so
 /// a run goes on with no browser open.
@@ -1293,7 +1367,7 @@ mod tests {
     use super::*;
 
     fn hello(on: bool, version: &str) -> Hello {
-        Hello { protocol: 1, version: version.into(), brew_login: Some("1000001".into()), mcc: 232, mnc: 20, fleet_control: on, capabilities: if on { vec!["fleet-v1".into()] } else { vec![] }, rf_standby: false }
+        Hello { protocol: 1, version: version.into(), brew_login: Some("1000001".into()), mcc: 232, mnc: 20, fleet_control: on, capabilities: if on { vec!["fleet-v1".into()] } else { vec![] }, rf_standby: false, plutos: Vec::new() }
     }
     fn no_names(_: &str) -> Option<String> {
         None
@@ -1480,6 +1554,25 @@ mod tests {
         assert_eq!(job.items[0].state, crate::fleet_update::ItemState::Pending, "no check needed");
         let starts = f.tick_job(3);
         assert_eq!(starts[0].source, Some(live));
+    }
+
+    #[test]
+    fn plutos_from_the_hello_are_kept_and_a_restart_logged() {
+        let mut f = Fleet::load(None, 0);
+        let mut h = hello_with(&["fleet-v1", PLUTO_REBOOT_CAPABILITY], "v1");
+        h.plutos = vec![PlutoInfo { host: "192.168.0.29".into(), cells: vec![0, 1] }];
+        f.hello("bs1", &h, 1, &no_names);
+        assert_eq!(f.stations()[0].plutos, h.plutos);
+        f.pluto_sent("bs1", &[], Some("oe4sxm"), 2, &no_names);
+        let l: Vec<(String, Option<String>)> = f.log().iter().filter(|l| l.kind == "pluto").map(|l| (l.text.clone(), l.user.clone())).collect();
+        assert_eq!(l.len(), 1);
+        assert!(l[0].0.contains("all Pluto SDRs") && l[0].1.as_deref() == Some("oe4sxm"));
+        // A station without Plutos (or an older one) has none.
+        h.plutos.clear();
+        f.hello("bs1", &h, 3, &no_names);
+        assert!(f.stations()[0].plutos.is_empty());
+        let old: Station = serde_json::from_value(serde_json::to_value(&f.stations()[0]).unwrap().as_object().map(|o| { let mut o = o.clone(); o.remove("plutos"); serde_json::Value::Object(o) }).unwrap()).unwrap();
+        assert!(old.plutos.is_empty(), "stations saved before keep loading");
     }
 
     #[test]

@@ -96,6 +96,19 @@ pub enum ControlCommand {
         #[serde(default)]
         during_call: bool,
     },
+    /// Fleet Control (`pluto-reboot-v1`): reboot Pluto SDRs of the station over
+    /// SSH (`hosts` from the hello's `plutos`, empty = all); the station restarts
+    /// its service once they answer again. Answered with `CommandResult` after the
+    /// SSH logins (`ok`, `failed`, `no_pluto`, `unknown_host`, `busy`,
+    /// `call_active`, `fleet_control_off`).
+    RebootPluto {
+        #[serde(default)]
+        handle: u32,
+        #[serde(default)]
+        hosts: Vec<String>,
+        #[serde(default)]
+        during_call: bool,
+    },
     /// Fleet Control (`config-v1`): read the station's config; answered with
     /// `ConfigInfo` (settings as JSON, file as TOML, both without secrets).
     GetConfig { #[serde(default)] handle: u32 },
@@ -147,7 +160,7 @@ impl ControlCommand {
             | Self::CommandA { handle, .. } | Self::TestCmdB { handle, .. }
             | Self::FleetPing { handle } | Self::CheckUpdate { handle }
             | Self::StartUpdate { handle, .. } | Self::SetMaintenance { handle, .. }
-            | Self::RestartStation { handle, .. } | Self::SetRfStandby { handle, .. } | Self::GetConfig { handle }
+            | Self::RestartStation { handle, .. } | Self::SetRfStandby { handle, .. } | Self::RebootPluto { handle, .. } | Self::GetConfig { handle }
             | Self::SetConfig { handle, .. } | Self::ConfirmConfig { handle }
             | Self::RollbackConfig { handle } => Some(*handle),
             _ => None,
@@ -159,6 +172,8 @@ impl ControlCommand {
         match self {
             // The station asks GitHub (its own timeouts reach about 45 s).
             Self::CheckUpdate { .. } => Duration::from_secs(60),
+            // The station answers after its SSH logins (at most 20 s each, in parallel).
+            Self::RebootPluto { .. } => Duration::from_secs(30),
             _ => Duration::from_secs(5),
         }
     }
@@ -194,6 +209,10 @@ pub enum ControlResponse {
         /// stations leave it out.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rf_standby: Option<bool>,
+        /// `pluto-reboot-v1`: the Pluto SDRs the station can reboot. Older
+        /// stations leave it out.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plutos: Option<Vec<crate::fleet::PlutoInfo>>,
     },
     /// Fleet Control (`config-v1`): the answer to `GetConfig`.
     ConfigInfo {
@@ -340,7 +359,7 @@ pub async fn send_command(state: &Arc<AppState>, bts_id: &str, mut command: Cont
         | ControlCommand::CommandA { handle, .. } | ControlCommand::TestCmdB { handle, .. }
         | ControlCommand::FleetPing { handle } | ControlCommand::CheckUpdate { handle }
         | ControlCommand::StartUpdate { handle, .. } | ControlCommand::SetMaintenance { handle, .. }
-        | ControlCommand::RestartStation { handle, .. } | ControlCommand::SetRfStandby { handle, .. } | ControlCommand::GetConfig { handle }
+        | ControlCommand::RestartStation { handle, .. } | ControlCommand::SetRfStandby { handle, .. } | ControlCommand::RebootPluto { handle, .. } | ControlCommand::GetConfig { handle }
         | ControlCommand::SetConfig { handle, .. } | ControlCommand::ConfirmConfig { handle }
         | ControlCommand::RollbackConfig { handle } => {
             *handle = fresh_handle;
@@ -365,6 +384,7 @@ pub async fn send_command(state: &Arc<AppState>, bts_id: &str, mut command: Cont
             ControlCommand::SendSds { .. } | ControlCommand::CommandA { .. } | ControlCommand::FleetPing { .. }
                 | ControlCommand::CheckUpdate { .. } | ControlCommand::StartUpdate { .. }
                 | ControlCommand::SetMaintenance { .. } | ControlCommand::RestartStation { .. } | ControlCommand::SetRfStandby { .. }
+                | ControlCommand::RebootPluto { .. }
                 | ControlCommand::GetConfig { .. } | ControlCommand::SetConfig { .. }
                 | ControlCommand::ConfirmConfig { .. } | ControlCommand::RollbackConfig { .. }
         ) => {
@@ -475,11 +495,12 @@ async fn handle_response(state: &Arc<AppState>, id: &str, data: &[u8]) {
         }
     };
 
-    if let ControlResponse::StationHello { protocol, version, brew_login, mcc, mnc, fleet_control, capabilities, config_hash, config_pending, rf_standby } = &response {
+    if let ControlResponse::StationHello { protocol, version, brew_login, mcc, mnc, fleet_control, capabilities, config_hash, config_pending, rf_standby, plutos } = &response {
         let hello = crate::fleet::Hello {
             protocol: *protocol, version: version.clone(), brew_login: brew_login.clone(), mcc: *mcc, mnc: *mnc,
             fleet_control: *fleet_control, capabilities: capabilities.clone(),
             rf_standby: rf_standby.unwrap_or(false),
+            plutos: plutos.clone().unwrap_or_default(),
         };
         let (changed, resend) = {
             let names = station_names(state);
@@ -805,6 +826,16 @@ mod tests {
             ControlCommand::SetRfStandby { handle: 5, standby: true, during_call: false }.to_wire_json(),
             serde_json::json!({"SetRfStandby": {"handle": 5, "standby": true, "during_call": false}})
         );
+        assert_eq!(
+            ControlCommand::RebootPluto { handle: 6, hosts: vec!["192.168.0.29".into()], during_call: false }.to_wire_json(),
+            serde_json::json!({"RebootPluto": {"handle": 6, "hosts": ["192.168.0.29"], "during_call": false}})
+        );
+        assert_eq!(ControlCommand::RebootPluto { handle: 6, hosts: vec![], during_call: false }.answer_timeout(), Duration::from_secs(30), "the station answers after its SSH logins");
+        // `plutos` in the hello (pluto-reboot-v1); older stations leave it out.
+        let h: ControlResponse = serde_json::from_value(serde_json::json!({"StationHello": {"protocol": 1, "version": "v0.7.6", "brew_login": "1", "mcc": 1, "mnc": 1, "fleet_control": true, "capabilities": ["pluto-reboot-v1"], "plutos": [{"host": "192.168.0.29", "cells": [0]}]}})).unwrap();
+        assert!(matches!(h, ControlResponse::StationHello { plutos: Some(ref p), .. } if p == &vec![crate::fleet::PlutoInfo { host: "192.168.0.29".into(), cells: vec![0] }]));
+        let h: ControlResponse = serde_json::from_value(serde_json::json!({"StationHello": {"protocol": 1, "version": "v0.6.6", "brew_login": "1", "mcc": 1, "mnc": 1, "fleet_control": true, "capabilities": []}})).unwrap();
+        assert!(matches!(h, ControlResponse::StationHello { plutos: None, .. }));
         // `rf_standby` in the hello; older stations leave it out (= not in standby).
         let h: ControlResponse = serde_json::from_value(serde_json::json!({"StationHello": {"protocol": 1, "version": "v0.6.7", "brew_login": "1", "mcc": 1, "mnc": 1, "fleet_control": true, "capabilities": ["rf-standby-v1"], "rf_standby": true}})).unwrap();
         assert!(matches!(h, ControlResponse::StationHello { rf_standby: Some(true), .. }));

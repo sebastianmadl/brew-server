@@ -2,6 +2,16 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.34 (restart a Pluto SDR from Fleet Control) changes:
+
+- **Fleet Control: restart a Pluto SDR.** *Power options* of a station has
+  **Restart Pluto SDR** when the station runs Pluto SDRs on the network. For a
+  Pluto whose receiver stalled ("recoverable RX Timeout" once a second), which
+  only a reboot of the Pluto itself cures. The station logs in to the Pluto
+  over SSH, reboots it and restarts its service once the Pluto is back; with
+  several Plutos you tick which ones. Needs Bost FlowStation v0.7.6 or newer
+  (`pluto-reboot-v1`); older stations do not get the option.
+
 Version 1.22.33 (reset the status of a radio) changes:
 
 - **Status page: reset the status of one radio.** The list *Last status of

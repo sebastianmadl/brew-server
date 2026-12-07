@@ -200,6 +200,7 @@ fn app(state: Arc<AppState>) -> Router {
         .route("/api/fleet/maintenance", axum::routing::post(crate::fleet::api_maintenance))
         .route("/api/fleet/restart", axum::routing::post(crate::fleet::api_restart))
         .route("/api/fleet/rf", axum::routing::post(crate::fleet::api_rf))
+        .route("/api/fleet/pluto", axum::routing::post(crate::fleet::api_pluto))
         .route("/api/fleet/graph", get(crate::fleet_monitor::api_graph))
         .route("/api/fleet/alarms/ack", axum::routing::post(crate::fleet_monitor::api_ack))
         .route("/api/fleet/monitor/settings", axum::routing::post(crate::fleet_monitor::api_settings))
@@ -358,7 +359,7 @@ fn need(path: &str) -> Need {
         "/sms-center" | "/api/sms-center" => &["sms"],
         "/ha" => &["ha"],
         "/api/fleet" | "/api/fleet/templates" | "/api/fleet/neighbours" | "/api/fleet/neighbours/check" | "/api/fleet/graph" => &["fleet"],
-        "/api/fleet/remove" | "/api/fleet/ping" | "/api/fleet/check" | "/api/fleet/update" | "/api/fleet/update/cancel" | "/api/fleet/maintenance" | "/api/fleet/restart" | "/api/fleet/rf"
+        "/api/fleet/remove" | "/api/fleet/ping" | "/api/fleet/check" | "/api/fleet/update" | "/api/fleet/update/cancel" | "/api/fleet/maintenance" | "/api/fleet/restart" | "/api/fleet/rf" | "/api/fleet/pluto"
         | "/api/fleet/config" | "/api/fleet/config/apply" | "/api/fleet/config/discard" | "/api/fleet/config/import"
         | "/api/fleet/config/rollback" | "/api/fleet/config/raw_preview" | "/api/fleet/edit" | "/api/fleet/templates/save"
         | "/api/fleet/templates/delete" | "/api/fleet/bulk/preview" | "/api/fleet/bulk/start" | "/api/fleet/bulk/cancel" | "/api/fleet/alarms/ack" => &["fleet_manage"],
@@ -2804,7 +2805,7 @@ mod tests {
         }
         {
             let hello = crate::fleet::Hello { protocol: 1, version: "v0.5.20".into(), brew_login: Some("1000001".into()), mcc: 232, mnc: 20, fleet_control: true,
-                capabilities: vec!["fleet-v1".into()], rf_standby: false };
+                capabilities: vec!["fleet-v1".into()], rf_standby: false, plutos: Vec::new() };
             state.fleet.lock().unwrap().hello("bs-north", &hello, 1, &|_| None);
             let mut m = state.fleet_monitor.lock().unwrap();
             m.test_raise("bs-north", "cpu_temp", crate::fleet_monitor::Severity::Warning);
@@ -2815,7 +2816,7 @@ mod tests {
             // RF kill switch on bs-south (Brew login 1000004): its Brew link is gone, the control
             // channel is up, so the marker shows Stand-by instead of offline.
             let hello = crate::fleet::Hello { protocol: 1, version: "v0.6.7".into(), brew_login: Some("1000004".into()), mcc: 232, mnc: 20, fleet_control: true,
-                capabilities: vec!["fleet-v1".into(), crate::fleet::RF_STANDBY_CAPABILITY.into()], rf_standby: true };
+                capabilities: vec!["fleet-v1".into(), crate::fleet::RF_STANDBY_CAPABILITY.into()], rf_standby: true, plutos: Vec::new() };
             state.fleet.lock().unwrap().hello("bs-south", &hello, 1, &|_| None);
         }
         let Json(out) = bts_locations_snapshot(State(state.clone()), axum::extract::Query(HashMap::new()), HeaderMap::new()).await;
@@ -3193,7 +3194,7 @@ mod tests {
         assert_eq!(need("/api/fleet"), Need::Pages(&["fleet"]));
         assert_eq!(need("/api/fleet/remove"), Need::Pages(&["fleet_manage"]));
         assert_eq!(need("/api/fleet/ping"), Need::Pages(&["fleet_manage"]));
-        for p in ["/api/fleet/check", "/api/fleet/update", "/api/fleet/update/cancel", "/api/fleet/maintenance", "/api/fleet/restart", "/api/fleet/rf"] {
+        for p in ["/api/fleet/check", "/api/fleet/update", "/api/fleet/update/cancel", "/api/fleet/maintenance", "/api/fleet/restart", "/api/fleet/rf", "/api/fleet/pluto"] {
             assert_eq!(need(p), Need::Pages(&["fleet_manage"]), "{p}");
         }
         assert_eq!(need("/api/fleet/settings"), Need::Admin, "Updates repo is a server setting");

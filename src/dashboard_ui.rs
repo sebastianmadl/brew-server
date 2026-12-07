@@ -1972,9 +1972,14 @@ async function fleetMaintEnd(id,label){
 function fleetRestartDlg(id){
   const x=(D.fleet.stations||[]).find(s=>s.id===id);if(!x)return;
   const v1=fleetHas(x,'restart-v1'),cmd=(D.ctl||[]).includes(id);
-  const radio=(v,label,sub,on)=>`<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;cursor:pointer"><input type="radio" name="fr-kind" value="${v}" ${on?'checked':''} style="margin-top:3px;accent-color:var(--accent)" onchange="$('fr-callrow').hidden=this.value==='shutdown'||!${v1}"><span><b>${label}</b><span class="mut" style="display:block;font-size:12px">${sub}</span></span></label>`;
+  // pluto-reboot-v1: the station reboots its Pluto SDRs over SSH, then restarts its service.
+  const pl=fleetHas(x,'pluto-reboot-v1')?(x.plutos||[]):[];
+  const radio=(v,label,sub,on)=>`<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;cursor:pointer"><input type="radio" name="fr-kind" value="${v}" ${on?'checked':''} style="margin-top:3px;accent-color:var(--accent)" onchange="$('fr-callrow').hidden=this.value==='shutdown'||(!${v1}&&this.value!=='pluto');const p=$('fr-plutos');if(p)p.style.display=this.value==='pluto'?'grid':'none'"><span><b>${label}</b><span class="mut" style="display:block;font-size:12px">${sub}</span></span></label>`;
+  const plCells=p=>(p.cells||[]).map(c=>c===0?'main cell':'cell '+c).join(', ');
+  const plList=pl.length>1?`<div id="fr-plutos" style="display:none;gap:6px;margin:-2px 0 0 26px">${pl.map(p=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" class="fr-pluto" value="${esc(p.host)}" checked style="accent-color:var(--accent)"> Pluto ${esc(p.host)}${plCells(p)?` <span class="mut" style="font-size:12px">· ${esc(plCells(p))}</span>`:''}</label>`).join('')}</div>`:'';
+  const plSub=pl.length===1?`Reboots Pluto ${esc(pl[0].host)} over SSH${plCells(pl[0])?' ('+esc(plCells(pl[0]))+')':''}, then restarts the service when it is back (about 1 min off the air). For a stalled receiver ("RX Timeout").`:'Reboots the chosen Pluto SDRs over SSH, then restarts the service when they are back (about 1 min off the air). For a stalled receiver ("RX Timeout").';
   $('sheet').innerHTML=`<div class="ch"><h3 id="sheet-title">Power options · ${esc(x.label)}</h3></div><div class="sb">
-   <div style="display:grid;gap:10px">${radio('service','Restart service','Restarts FlowStation only (a few seconds to a minute off the air).',true)}${v1?radio('host','Reboot system','Reboots the whole computer (about 2 min off the air).',false):''}${cmd?radio('shutdown','Shut down service','Stops FlowStation. It does not come back by itself: someone has to start it on the station.',false):''}</div>
+   <div style="display:grid;gap:10px">${radio('service','Restart service','Restarts FlowStation only (a few seconds to a minute off the air).',true)}${v1?radio('host','Reboot system','Reboots the whole computer (about 2 min off the air).',false):''}${pl.length?radio('pluto',pl.length>1?'Restart Pluto SDRs':'Restart Pluto SDR',plSub,false)+plList:''}${cmd?radio('shutdown','Shut down service','Stops FlowStation. It does not come back by itself: someone has to start it on the station.',false):''}</div>
    <label id="fr-callrow" style="display:flex;gap:10px;align-items:center;font-size:13px" ${v1?'':'hidden'}><button class="tog" role="switch" id="fr-call" aria-checked="false" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')!=='true')"></button> Restart during call <span class="mut" style="font-size:12px">(otherwise refused while a call is in progress)</span></label>
    <div class="mut" style="font-size:12.5px">${v1?'The station restarts 5 s after it accepts. Not back after 10 min: marked ALARM in the change log.':'This station has no <code>restart-v1</code> (older FlowStation): the restart goes as a station command, without call protection and without an entry in the change log.'}</div>
    ${msgDiv('fr-msg','padding:0')}</div>
@@ -1984,9 +1989,19 @@ function fleetRestartDlg(id){
 async function fleetRestartGo(id){
   const x=(D.fleet.stations||[]).find(s=>s.id===id);const v1=!!x&&fleetHas(x,'restart-v1');
   const k=document.querySelector('input[name=fr-kind]:checked');const kind=k?k.value:'service';
-  const ask={service:'Really restart the service of this station?',host:'Really reboot the whole system of this station?',shutdown:'Really shut the service of this station down? It does not come back by itself.'}[kind];
+  const ask={service:'Really restart the service of this station?',host:'Really reboot the whole system of this station?',shutdown:'Really shut the service of this station down? It does not come back by itself.',pluto:'Really restart the Pluto SDR of this station? Calls on it drop.'}[kind];
+  let hosts=[];
+  if(kind==='pluto'&&document.querySelector('.fr-pluto')){
+    hosts=[...document.querySelectorAll('.fr-pluto:checked')].map(e=>e.value);
+    if(!hosts.length){setMsg('fr-msg','err','Choose at least one Pluto SDR.');return;}
+  }
   if(!confirm(ask))return;
   try{
+    if(kind==='pluto'){
+      setMsg('fr-msg','ok','The station logs in to the Pluto…');
+      const r=await postJ('/api/fleet/pluto',{id,hosts,during_call:$('fr-call').getAttribute('aria-checked')==='true'});
+      closeSheet();setMsg('fl_top','ok','Pluto restart: '+((r&&r.message)||'sent'));fleetReload();return;
+    }
     if(kind==='shutdown'||!v1)await postJ('/api/control/'+encodeURIComponent(id),{action:kind==='shutdown'?'ShutdownService':'RestartService'});
     else await postJ('/api/fleet/restart',{id,host:kind==='host',during_call:$('fr-call').getAttribute('aria-checked')==='true'});
     closeSheet();setMsg('fl_top','ok',{service:'Service restart sent',host:'Reboot sent',shutdown:'Shut down sent'}[kind]);fleetReload();

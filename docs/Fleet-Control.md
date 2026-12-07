@@ -515,13 +515,42 @@ instead (confirmation, then the service starts). API `POST /api/fleet/rf`
 `{"id", "standby", "during_call"}`. The change log (kind `rf`) records who
 switched it and, from the hellos, "RF off (standby)" / "RF on again".
 
-### 9.4 Backwards compatibility
+### 9.4 Pluto SDR restart (`pluto-reboot-v1`)
 
-A station without `maintenance-v1` / `restart-v1` / `rf-standby-v1` gets no
-buttons and the API refuses with 400; a phase 2 server never sends the new
-commands. An older server ignores `rf_standby` in the hello (unknown fields
-are skipped); an older station leaves it out, which the server reads as not
-in standby.
+```json
+{"RebootPluto": {"handle": 7, "hosts": ["192.168.0.29"], "during_call": false}}
+```
+
+A Pluto SDR whose receiver stalls ("recoverable RX Timeout" once a second)
+only recovers after a reboot of the Pluto itself. The station lists the
+Plutos it can reboot in its `StationHello` as `plutos: [{"host", "cells"}]`
+(each SDR with `driver=plutosdr,uri=ip:<host>`, with the cells on it), logs in
+to them over SSH with its own `[pluto]` login (factory `root` / `analog`),
+reboots them, waits until they answer again and restarts its service. `hosts`
+empty = all of the station's Plutos; the station only ever contacts addresses
+of its own config. It answers `CommandResult` after the SSH logins (seconds,
+the server waits up to 30 s): `ok` (at least one Pluto reboots; `message`
+names each one's outcome), `failed` (none did, e.g. login refused or not
+reachable), `no_pluto`, `unknown_host`, `busy` (an update or a Pluto restart is
+running), `call_active` (a call is in progress and `during_call` is false),
+`fleet_control_off`.
+
+Dashboard: *Power options* has **Restart Pluto SDR** (station with
+`pluto-reboot-v1` and at least one Pluto); with several Plutos a check box per
+Pluto (address and cells, all checked). *Restart during call* applies too. The
+answer of the station shows above the station list. API `POST /api/fleet/pluto`
+`{"id", "hosts", "during_call"}` (Fleet Control management; an address that is
+not in the station's `plutos` is refused with 400). The change log (kind
+`pluto`) records who sent it. The station's own dashboard has the same in its
+power menu.
+
+### 9.5 Backwards compatibility
+
+A station without `maintenance-v1` / `restart-v1` / `rf-standby-v1` /
+`pluto-reboot-v1` gets no buttons and the API refuses with 400; a phase 2
+server never sends the new commands. An older server ignores `rf_standby` and
+`plutos` in the hello (unknown fields are skipped); an older station leaves
+them out, which the server reads as not in standby and without Plutos.
 
 ## 10. Station config (phases 4/5, `config-v1`)
 
