@@ -265,9 +265,48 @@ pub struct RadioOut {
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct RadioGroup {
     pub gssi: u32,
-    /// The name from the dashboard directory (`[gssi_names]`), where there is one.
+    /// The name from the dashboard directory (`[gssi_names]`), else from the
+    /// Routing page (pool or linked talkgroup name), where there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// What routes the group, when an enabled talkgroup pool or linked
+    /// talkgroup has it: "Pool <name>" or "Linked <network>:<GSSI>".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub routed: Option<String>,
+}
+
+/// Names and routing of talkgroups for the map popups: the dashboard
+/// directory (`[gssi_names]`) and the enabled `[[talkgroup_pools]]`.
+pub struct GroupLabels {
+    names: std::collections::BTreeMap<String, String>,
+    pools: Vec<crate::config::TalkgroupPoolConfig>,
+}
+
+impl GroupLabels {
+    pub fn new(state: &AppState) -> Self {
+        Self {
+            names: state.gssi_names.read().map(|n| n.clone()).unwrap_or_default(),
+            pools: state.pools.read().map(|p| p.iter().filter(|p| p.enabled).cloned().collect()).unwrap_or_default(),
+        }
+    }
+
+    /// The name (directory first, then the pool / link name) and what routes the group.
+    pub fn label(&self, gssi: u32) -> (Option<String>, Option<String>) {
+        let pool = self.pools.iter().find(|p| p.groups.contains(&gssi));
+        let routed = pool.map(|p| match (p.linked, p.remote.first()) {
+            (true, Some(r)) => format!("Linked {}:{}", r.network, r.gssi),
+            _ => format!("Pool {}", p.name),
+        });
+        // A linked talkgroup without a name of its own carries the made-up "TG a ⇄ net:b".
+        let pool_name = pool.map(|p| p.name.trim()).filter(|n| !n.is_empty() && !n.starts_with("TG ")).map(str::to_owned);
+        let name = self.names.get(&gssi.to_string()).map(|n| n.trim()).filter(|n| !n.is_empty()).map(str::to_owned).or(pool_name);
+        (name, routed)
+    }
+
+    pub fn radio_group(&self, gssi: u32) -> RadioGroup {
+        let (name, routed) = self.label(gssi);
+        RadioGroup { gssi, name, routed }
+    }
 }
 
 #[derive(Serialize)]
@@ -304,12 +343,12 @@ pub async fn api_snapshot(axum::extract::State(state): axum::extract::State<Arc<
     let emergencies: std::collections::HashSet<u32> = crate::emergency::snapshot(&state).await.iter().map(|e| home(e.issi)).collect();
     // Attached talkgroups per radio, sorted by number, named from the directory.
     let groups: HashMap<u32, Vec<RadioGroup>> = {
-        let names = state.gssi_names.read().map(|n| n.clone()).unwrap_or_default();
+        let labels = GroupLabels::new(&state);
         let inner = state.inner.read().await;
         inner.subscribers.iter().filter(|(_, s)| !s.groups.is_empty()).map(|(&issi, s)| {
             let mut g: Vec<u32> = s.groups.iter().copied().collect();
             g.sort_unstable();
-            (home(issi), g.into_iter().map(|gssi| RadioGroup { gssi, name: names.get(&gssi.to_string()).filter(|n| !n.is_empty()).cloned() }).collect())
+            (home(issi), g.into_iter().map(|gssi| labels.radio_group(gssi)).collect())
         }).collect()
     };
     let terminals: std::collections::HashSet<u32> = terminal_issis(&state).await.into_iter().map(home).collect();
@@ -644,7 +683,7 @@ mod tests {
         for issi in [2320972, 2320973] { state.telemetry.write().await.record_sds_position(issi, 48.21, 16.37, now, "lip".into()); }
         let snap = api_snapshot(axum::extract::State(state.clone()), axum::http::HeaderMap::new()).await.0;
         let groups = |issi: u32| snap.radios.iter().find(|r| r.issi == issi).unwrap().groups.clone();
-        assert_eq!(groups(2320972), [RadioGroup { gssi: 91, name: Some("Wien".into()) }, RadioGroup { gssi: 262, name: None }]);
+        assert_eq!(groups(2320972), [RadioGroup { gssi: 91, name: Some("Wien".into()), routed: None }, RadioGroup { gssi: 262, name: None, routed: None }]);
         assert!(groups(2320973).is_empty(), "no group attached");
     }
 

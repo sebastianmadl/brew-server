@@ -111,13 +111,17 @@ Clicking a station shows its name and type, active Fleet Control alarm, then
 attached, as the station forwards their group attachments over Brew
 (AFFILIATE). Each chip is the GSSI, its name from the dashboard directory
 (`[gssi_names]`) and, when any group has more than one radio, how many radios
-attached it; most radios first, up to 12 chips, then "+N more". Brew carries
+attached it; most radios first, up to 12 chips, then "+N more". A group
+without a directory name takes the name of the talkgroup pool or linked
+talkgroup it is in (Routing page). A group that an enabled pool or linked
+talkgroup routes gets the link arrow (⇄) of the Routing page; its tooltip
+names the pool or the linked network and group. Brew carries
 no difference between a selected and a scanned group, so both show. Radios
 registered on another server (over a peer link) do not count. A station
 without attached groups shows no Talkgroups block.
 
 A radio's popup has the same **Talkgroups** block with the groups that radio
-has attached, by number, named from the directory.
+has attached, by number, named and marked the same way.
 
 ## Radios on the map
 

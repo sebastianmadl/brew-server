@@ -604,7 +604,7 @@ static SMS_CENTER_HTML: std::sync::LazyLock<String> = std::sync::LazyLock::new(|
 static MAP_HTML: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| format!(r#"<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>MS Map - {name}</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 {style}
-<style>#map{{height:70vh;border:1px solid #203047;border-radius:12px}}.map-note{{font-size:12px;color:#8fa2b8;margin-top:10px}}.leaflet-popup-content{{color:#0d1826}}.st-grp{{margin:5px 0;line-height:1.25}}.st-grp small{{display:block;color:#5a6b80;margin-bottom:2px}}.st-tg{{display:inline-flex;gap:4px;box-sizing:border-box;max-width:100%;margin:2px 4px 2px 0;padding:1px 7px;border-radius:9px;background:#e8f5ec;border:1px solid #b9dcc4;font-size:12px;white-space:nowrap;vertical-align:top}}.st-tg span{{overflow:hidden;text-overflow:ellipsis;min-width:0}}.st-tg i{{font-style:normal;color:#2a7}}.emg-pin{{animation:emgpulse 1.2s ease-in-out infinite}}@keyframes emgpulse{{0%,100%{{box-shadow:0 0 0 0 rgba(229,57,53,.8)}}50%{{box-shadow:0 0 0 14px rgba(229,57,53,0)}}}}.emg-pop{{color:#c62828;font-weight:700}}</style>
+<style>#map{{height:70vh;border:1px solid #203047;border-radius:12px}}.map-note{{font-size:12px;color:#8fa2b8;margin-top:10px}}.leaflet-popup-content{{color:#0d1826}}.st-grp{{margin:5px 0;line-height:1.25}}.st-grp small{{display:block;color:#5a6b80;margin-bottom:2px}}.st-tg{{display:inline-flex;gap:4px;box-sizing:border-box;max-width:100%;margin:2px 4px 2px 0;padding:1px 7px;border-radius:9px;background:#e8f5ec;border:1px solid #b9dcc4;font-size:12px;white-space:nowrap;vertical-align:top}}.st-tg span{{overflow:hidden;text-overflow:ellipsis;min-width:0}}.st-tg i{{font-style:normal;color:#2a7}}.st-tg em{{font-style:normal;font-weight:700;color:#1f4fe0}}.emg-pin{{animation:emgpulse 1.2s ease-in-out infinite}}@keyframes emgpulse{{0%,100%{{box-shadow:0 0 0 0 rgba(229,57,53,.8)}}50%{{box-shadow:0 0 0 14px rgba(229,57,53,0)}}}}.emg-pop{{color:#c62828;font-weight:700}}</style>
 </head><body><header><h1>MS MAP</h1><div class=hdr-status><span class=live></span><span id=status>Live</span><div class=hdr-user><span id=whoami></span><button id=login-btn onclick="doLogin()">Login</button><button id=logout-btn onclick="doLogout()">Logout</button></div><div class=ver>v{ver}</div></div></header><main class=wrap>
 <p><a class=backlink href="/">&larr; Back to dashboard</a></p>
 <section class=panel><h2>Radio positions</h2><div id=map></div>
@@ -630,9 +630,10 @@ const stLabel={{tmo:'Basestation',tbs:'Tower (TBS)',term:'Terminal'}};
 // RF kill switch / Suspend (Fleet Control `rf-standby-v1`): reachable but off the air = Stand-by.
 const btsIcon=b=>v2icon(stType(b),{{px:44,off:!b.connected&&!b.standby,status:b.standby?'standby':b.connected?(b.alarm||(stType(b)==='term'?null:'active')):null}});
 // Talkgroups attached by the radios on a station (most radios first, with the count) or by one
-// radio (by number), up to 12, then "+N more".
+// radio (by number), up to 12, then "+N more". A group a pool or linked talkgroup routes gets
+// the link arrow of the Routing page (its tooltip names the pool / link).
 const grpLbl=b=>{{const g=b.groups||[];if(!g.length)return '';const n=g.reduce((m,x)=>Math.max(m,x.radios||0),0);
-  return `<div class=st-grp><small>Talkgroups</small>${{g.slice(0,12).map(x=>`<span class=st-tg><b>${{x.gssi}}</b>${{x.name?'<span>'+esc(x.name)+'</span>':''}}${{n>1?'<i>'+x.radios+'</i>':''}}</span>`).join('')}}${{g.length>12?`<span class=st-tg>+${{g.length-12}} more</span>`:''}}</div>`;}};
+  return `<div class=st-grp><small>Talkgroups</small>${{g.slice(0,12).map(x=>`<span class=st-tg><b>${{x.gssi}}</b>${{x.name?'<span>'+esc(x.name)+'</span>':''}}${{x.routed?'<em title="'+esc(x.routed).replace(/"/g,'&quot;')+'">&#8644;</em>':''}}${{n>1?'<i>'+x.radios+'</i>':''}}</span>`).join('')}}${{g.length>12?`<span class=st-tg>+${{g.length-12}} more</span>`:''}}</div>`;}};
 // On a phone the popup is no wider than the map (Leaflet's 300 px plus padding is wider than a
 // narrow map) and stays clear of the zoom buttons at the top left.
 const popOpt=()=>{{const x=map.getSize().x;return x<500?{{maxWidth:Math.max(160,x-110),autoPanPaddingTopLeft:L.point(54,10)}}:{{}};}};
@@ -1360,9 +1361,13 @@ pub struct BtsLocation {
 #[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct StationGroup {
     pub gssi: u32,
-    /// The name from the dashboard directory (`[gssi_names]`), where there is one.
+    /// The name from the dashboard directory (`[gssi_names]`), else from the
+    /// Routing page (pool or linked talkgroup name), where there is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// What routes the group (`map_track::GroupLabels::label`), if anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub routed: Option<String>,
     /// Radios registered through the station that attached this group.
     pub radios: u32,
 }
@@ -1370,13 +1375,13 @@ pub struct StationGroup {
 /// The talkgroups attached by the radios registered through the given Brew
 /// connections, most radios first, then by number. Only radios registered
 /// here count (an entry learnt over a peer link belongs to another server).
-fn station_groups(inner: &crate::state::Inner, clients: &[crate::state::ClientId], names: &std::collections::BTreeMap<String, String>) -> Vec<StationGroup> {
+fn station_groups(inner: &crate::state::Inner, clients: &[crate::state::ClientId], labels: &crate::map_track::GroupLabels) -> Vec<StationGroup> {
     let mut count: std::collections::BTreeMap<u32, u32> = std::collections::BTreeMap::new();
     for s in inner.subscribers.values().filter(|s| clients.contains(&s.client_id) && s.route.path.is_empty()) {
         for g in &s.groups { *count.entry(*g).or_default() += 1; }
     }
     let mut out: Vec<StationGroup> = count.into_iter()
-        .map(|(gssi, radios)| StationGroup { gssi, name: names.get(&gssi.to_string()).filter(|n| !n.is_empty()).cloned(), radios })
+        .map(|(gssi, radios)| { let (name, routed) = labels.label(gssi); StationGroup { gssi, name, routed, radios } })
         .collect();
     out.sort_by(|a, b| b.radios.cmp(&a.radios).then(a.gssi.cmp(&b.gssi)));
     out
@@ -1435,10 +1440,10 @@ pub async fn bts_locations_snapshot(
         });
     }
     // The talkgroups for the popup: of the connection logged in with that name.
-    let gssi_names = state.gssi_names.read().map(|n| n.clone()).unwrap_or_default();
+    let labels = crate::map_track::GroupLabels::new(&state);
     for b in out.iter_mut().filter(|b| b.source != "federation" && !config_only) {
         let ids: Vec<crate::state::ClientId> = inner.clients.iter().filter(|(_, c)| c.username.as_deref() == Some(b.username.as_str())).map(|(id, _)| *id).collect();
-        b.groups = station_groups(&inner, &ids, &gssi_names);
+        b.groups = station_groups(&inner, &ids, &labels);
     }
     drop(inner);
     // Marker type from the Accounts page, alarms from Fleet Control
@@ -2892,6 +2897,11 @@ mod tests {
         let (state, _rx) = crate::state::AppState::new(config, std::path::PathBuf::from("test.toml"));
         let state = std::sync::Arc::new(state);
         state.gssi_names.write().unwrap().insert("91".into(), "Wien".into());
+        // Routing page: a pool (its name for a group without a directory name), a linked
+        // talkgroup with a name, and one switched off (routes nothing).
+        let pool = |name: &str, groups: Vec<u32>, enabled: bool, linked: bool| crate::config::TalkgroupPoolConfig { name: name.into(), enabled, groups, linked,
+            remote: if linked { vec![crate::config::RemotePoolGroup { network: "Wien".into(), gssi: 909 }] } else { Vec::new() }, ..Default::default() };
+        *state.pools.write().unwrap() = vec![pool("Off", vec![91, 262], false, false), pool("Burgenland-Wien", vec![91, 262], true, false), pool("Wien Ost", vec![9], true, true)];
         let mut ids = Vec::new();
         for login in ["1000001", "1000002"] {
             let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
@@ -2915,10 +2925,10 @@ mod tests {
         let Json(out) = bts_locations_snapshot(State(state), axum::extract::Query(HashMap::new()), HeaderMap::new()).await;
         let by = |id: &str| out.iter().find(|b| b.id == id).unwrap();
         assert_eq!(by("1000001").groups, [
-            StationGroup { gssi: 262, name: None, radios: 2 },
-            StationGroup { gssi: 91, name: Some("Wien".into()), radios: 1 },
+            StationGroup { gssi: 262, name: Some("Burgenland-Wien".into()), routed: Some("Pool Burgenland-Wien".into()), radios: 2 },
+            StationGroup { gssi: 91, name: Some("Wien".into()), routed: Some("Pool Burgenland-Wien".into()), radios: 1 },
         ], "most radios first, named from the directory, the peer-link entry left out");
-        assert_eq!(by("1000002").groups, [StationGroup { gssi: 9, name: None, radios: 1 }]);
+        assert_eq!(by("1000002").groups, [StationGroup { gssi: 9, name: Some("Wien Ost".into()), routed: Some("Linked Wien:909".into()), radios: 1 }], "the name of a linked talkgroup");
         assert!(by("1000003").groups.is_empty(), "not connected: no groups");
     }
 

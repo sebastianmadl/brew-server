@@ -2,6 +2,14 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.41 (routed talkgroups marked on the map) changes:
+
+- **Map: talkgroup names from the Routing page too.** In the station and
+  radio popups a group without a directory name takes the name of its
+  talkgroup pool or linked talkgroup, and a group that a pool or linked
+  talkgroup routes is marked with the link arrow (⇄); its tooltip names the
+  pool or the linked group.
+
 Version 1.22.40 (talkgroups in the station and radio popups of the map) changes:
 
 - **Map: the station popup shows its talkgroups.** The popup of a station
