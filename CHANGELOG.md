@@ -2,6 +2,16 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.40 (talkgroups in the station and radio popups of the map) changes:
+
+- **Map: the station popup shows its talkgroups.** The popup of a station
+  lists the talkgroups the radios on that station have attached, with the
+  name from the directory and how many radios attached each (most first, up
+  to 12, then "+N more").
+- **Map: the radio popup shows its talkgroups** too: the groups that radio
+  has attached, with the name from the directory. On a phone both popups are
+  no wider than the map.
+
 Version 1.22.39 (a group status from dispatch reaches the apps) changes:
 
 - **A status to a group is taken over by the apps on it.** A status sent
