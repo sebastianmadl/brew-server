@@ -114,8 +114,9 @@ attached, as the station forwards their group attachments over Brew
 attached it; most radios first, up to 12 chips, then "+N more". A group
 without a directory name takes the name of the talkgroup pool or linked
 talkgroup it is in (Routing page). A group that an enabled pool or linked
-talkgroup routes gets the link arrow (⇄) of the Routing page; its tooltip
-names the pool or the linked network and group. Brew carries
+talkgroup routes is drawn blue with the routing symbol of the Calls and
+Routing pages on the left; its tooltip names the pool or the linked network
+and group. Brew carries
 no difference between a selected and a scanned group, so both show. Radios
 registered on another server (over a peer link) do not count. A station
 without attached groups shows no Talkgroups block.

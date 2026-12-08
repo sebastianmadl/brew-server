@@ -2,6 +2,13 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.42 (routing symbol for routed talkgroups on the map) changes:
+
+- **Map: routed talkgroups with the routing symbol.** A group of a talkgroup
+  pool or linked talkgroup is shown blue with the routing symbol of the
+  Calls page on the left instead of the arrow, and a linked talkgroup whose
+  name starts with "TG" (such as "TG 91 WW") now gives its name too.
+
 Version 1.22.41 (routed talkgroups marked on the map) changes:
 
 - **Map: talkgroup names from the Routing page too.** In the station and

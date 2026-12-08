@@ -275,6 +275,14 @@ pub struct RadioGroup {
     pub routed: Option<String>,
 }
 
+/// The name the Routing page gives a linked talkgroup saved without one
+/// (`autoLink` in dashboard_ui.rs: "TG <own> ⇄ <network>:<gssi>", 40 characters at most).
+fn is_auto_link_name(p: &crate::config::TalkgroupPoolConfig) -> bool {
+    let (Some(g), Some(r)) = (p.groups.first(), p.remote.first()) else { return false };
+    let auto: String = format!("TG {g} ⇄ {}:{}", r.network, r.gssi).chars().take(40).collect();
+    p.linked && p.name == auto
+}
+
 /// Names and routing of talkgroups for the map popups: the dashboard
 /// directory (`[gssi_names]`) and the enabled `[[talkgroup_pools]]`.
 pub struct GroupLabels {
@@ -297,8 +305,9 @@ impl GroupLabels {
             (true, Some(r)) => format!("Linked {}:{}", r.network, r.gssi),
             _ => format!("Pool {}", p.name),
         });
-        // A linked talkgroup without a name of its own carries the made-up "TG a ⇄ net:b".
-        let pool_name = pool.map(|p| p.name.trim()).filter(|n| !n.is_empty() && !n.starts_with("TG ")).map(str::to_owned);
+        // A linked talkgroup saved without a name of its own carries the made-up
+        // "TG a ⇄ net:b" (`autoLink` on the Routing page): no name then.
+        let pool_name = pool.filter(|p| !is_auto_link_name(p)).map(|p| p.name.trim()).filter(|n| !n.is_empty()).map(str::to_owned);
         let name = self.names.get(&gssi.to_string()).map(|n| n.trim()).filter(|n| !n.is_empty()).map(str::to_owned).or(pool_name);
         (name, routed)
     }
