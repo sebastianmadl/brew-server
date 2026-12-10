@@ -2,6 +2,18 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.43 (late entry for apps on a talkgroup change) changes:
+
+- **Late entry for apps on a talkgroup change.** A Terminal login (app)
+  that switches to a group with a call running gets the call's header
+  again, so it joins the call at once and not only at the next over. Before,
+  it only worked after a reconnect when the call had already been sent to
+  every connection (`route_without_affiliations` or
+  `fallback_broadcast_when_no_affiliations`) or when the app left the group
+  and came back within one over. Basestations are not affected.
+- **Live calls without the "Group" chip.** A group call is already shown by
+  its "TG" name; only *Emergency* and *Individual* calls keep a chip.
+
 Version 1.22.42 (routing symbol for routed talkgroups on the map) changes:
 
 - **Map: routed talkgroups with the routing symbol.** A group of a talkgroup
