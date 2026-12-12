@@ -2,6 +2,22 @@
 
 All notable changes to brew-server, newest first.
 
+Version 1.22.45 (blocked apps) changes:
+
+- **Block apps.** *Server settings -> Blocked apps* (admins only) keeps an
+  app off the server by the name in its User-Agent, the part before the "/":
+  `TetraTerminal` blocks every version of it. A connected one is dropped at
+  once. The card lists the apps connected right now with a Block button,
+  attempts per blocked app and Unblock. Applies at once, no restart
+  (`[blocked_apps]`).
+- **Honeypot.** With the switch on (default), a blocked app that comes back
+  is let in as usual, but its connection leads nowhere and it sees no error.
+  Off, it gets "403 Forbidden".
+- **Who tried.** Every attempt is listed with the Brew login it used
+  (password correct, wrong password or unknown login) and the ISSIs it
+  registered, with their names. The honeypot asks for the login as usual and
+  lets the app in whatever it answers.
+
 Version 1.22.44 (statuses stay on this server) changes:
 
 - **Statuses stay on this server.** A status never goes to another network
