@@ -2,6 +2,21 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.3 (stun and block from the Radios page and the Directory) changes:
+
+- **Stun and block are on the Radios page.** One "Actions" button per radio on
+  the Radios page and in the Directory opens Stun / Unstun and Block / Unblock
+  in one dialog. A radio carries a chip with its state: stun sent, stunned,
+  stun refused (with the radio's reason, EN 300 392-7 Table A.53), enable
+  pending, blocked.
+- **Two fold-out cards below the radios: "Stunned radios" and "Blocked
+  radios".** They list every stunned or blocked ISSI, registered or not, and
+  take an ISSI or a call sign (the block list an ISSI group too). Both cards
+  left Server settings; the ISSI allow list stays there.
+- Stun and block need the right "DGNA & Radio actions: send" (admins have it),
+  like kick and DGNA. Reading the two lists comes with the Radios, Directory
+  or DGNA & Radio actions page.
+
 Version 2.0.2 (stun and unstun radios, from upstream) changes:
 
 - **Stun and unstun a radio.** Server settings has a "Stunned radios" card
