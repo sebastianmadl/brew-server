@@ -2,6 +2,7 @@ mod allowlist;
 mod app_block;
 mod aprs;
 mod blacklist;
+mod ms_disable;
 mod call_restore;
 mod carriers;
 mod dash_users;
