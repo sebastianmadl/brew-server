@@ -145,7 +145,12 @@ across networks.
   no group call from the server. Limits: all cells of the station must
   broadcast the same MNI, and a station plays a call on one address, so
   while a migrated radio and a radio at home there are in the same group
-  number, the call goes to the migrated one (as before).
+  number, the call goes to the migrated one (as before). From
+  Bost FlowStation v0.8.1 (fork) the station itself takes the
+  server's network as its own when the server has no link for its MNI: a
+  migrated radio of the server's network gets the cell's GSSI as (V)GSSI,
+  so both kinds are in one group and both get the call, with or without
+  this message.
 - The dashboard lists the visitors per network ("Visitors" on the Multi
   Network page).
 - A radio of this server's network migrated onto a cell of a linked network
