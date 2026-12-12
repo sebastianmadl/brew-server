@@ -2,6 +2,18 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.1 (group calls to a station with its own MNI) changes:
+
+- **Group calls reach a station that keeps its own MCC/MNC.** A FlowStation
+  with Multi Network on and an MNI this server has no link for (for example
+  901/1234 on a server with 901/9999) was heard by everybody, but it dropped
+  every group call that came from the server, so its radios heard nobody
+  else in the group. Individual calls were not affected. The server now
+  tells such a station that the call is on its own group, and treats it like
+  any other station of this network. A radio of this server's network that
+  migrated onto that station gets its calls as before. The station needs no
+  update and no setting.
+
 Version 2.0.0 (milestone release) changes:
 
 - **Version 2.0.0.** This release rolls up the 1.22.x series: status
