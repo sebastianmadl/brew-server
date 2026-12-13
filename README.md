@@ -148,6 +148,68 @@ cargo run --release -- sample/brew-server.toml   # the example; copy and edit it
 docker compose up --build
 ```
 
+## How to update
+
+Run the update script. It finds the install by itself (Docker Compose or
+systemd), backs up your config and data, pulls the new version, builds it,
+restarts the server and goes back to the old version if the new one does not
+start:
+
+```bash
+cd /path/to/brew-server   # the folder you cloned
+sudo ./update.sh
+```
+
+Your folder has no `update.sh` yet (it came with 2.0.8)? Fetch it once:
+
+```bash
+cd /path/to/brew-server
+curl -fsSLO https://raw.githubusercontent.com/ysamouhos/brew-server/main/update.sh
+sudo bash update.sh
+```
+
+**Or update with a click.** Set up the helper once on the host:
+
+```bash
+sudo ./update.sh --install-button
+```
+
+From then on the dashboard does it: *Server settings -> Software update*
+shows the running and the newest version with **Update now**, **Check now**
+and **Restart server**, the menu shows a banner when an update is available,
+and the red power button at the top restarts the server. For admins and
+users with the right "Server update & restart".
+
+What an update does, step by step:
+
+1. **Shows what is new** and asks before it changes anything.
+2. **Backs up** to `/var/backups/brew-server/<date-time>/`: the config file,
+   every file you changed in the folder (for example `sample/brew-server.toml`
+   or `docker-compose.yml`) and the server's data (call history, dashboard
+   users, stunned radios, SMS queue, ...). The last 5 backups are kept.
+3. **Pulls the new version.** The files you changed are put back exactly as
+   they were, so there are no merge conflicts and your config stays yours. If
+   the example config got new options, the script says where to read them.
+4. **Builds and restarts**: `docker compose build` and `up -d`, or
+   `cargo build --release` and `systemctl restart`. The old server keeps
+   running during the build; calls drop only at the restart (a few seconds).
+5. **Checks the health** of the new server (`/healthz`). If it does not come
+   up, the old version, config and data are **restored automatically**.
+
+Useful options (`./update.sh --help` lists all):
+
+| Command | What it does |
+| --- | --- |
+| `sudo ./update.sh --check` | only show whether an update is available |
+| `sudo ./update.sh --yes` | update without asking |
+| `sudo ./update.sh --rollback` | go back to the newest backup (version, config, data) |
+| `sudo ./update.sh --restart` | restart the server and check that it comes up |
+| `sudo ./update.sh --install-button` | set up the update button of the dashboard |
+| `sudo ./update.sh --add-source NAME URL [BRANCH]` | allow another repository to be chosen on the dashboard |
+
+Details, the other options and how the button works:
+[docs/Software-Update.md](docs/Software-Update.md).
+
 ## Health check
 
 ```bash
@@ -159,6 +221,7 @@ dashboard's `/healthz` (port 9003) answers on both, with the node's role.
 
 ## More documentation
 
+- [Software update](docs/Software-Update.md) -- `update.sh`, the update and restart buttons of the dashboard, update sources
 - [Dashboard users](docs/Dashboard-Users.md) -- admins, users and Viewer, per-page rights, own passwords, the way back in when locked out
 - [Blocked apps](docs/Blocked-Apps.md) -- keep an app off the server by its User-Agent, every version, with a honeypot
 - [Roaming](docs/Roaming.md) -- kick stale registrations on old Basestations

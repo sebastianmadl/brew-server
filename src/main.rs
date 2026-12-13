@@ -40,6 +40,7 @@ mod protocol;
 mod roaming_log;
 mod routing_api;
 mod router;
+mod self_update;
 mod server;
 mod sip;
 mod sms_center;

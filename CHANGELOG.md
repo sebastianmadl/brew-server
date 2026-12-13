@@ -2,6 +2,32 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.8 (software update) changes:
+
+- **Update with one command: `sudo ./update.sh`.** The script finds the
+  install (Docker Compose or systemd), backs up the config, the files you
+  changed in the folder and the server's data, pulls the new version, builds
+  it while the old server keeps running, restarts and checks that the server
+  comes up. If it does not, the old version, config and data are restored.
+  Your changed files (for example `sample/brew-server.toml` or
+  `docker-compose.yml`) are kept as they are, so an update no longer stops at
+  a merge conflict. `--check` shows whether an update is available,
+  `--rollback` goes back to the newest backup.
+- **Update and restart from the dashboard.** After `sudo ./update.sh
+  --install-button` on the host (once, needs systemd): *Server settings ->
+  Software update* shows the running and the newest version and what is new,
+  with "Update now", "Check now", "Restart server" and the log of the last
+  run. The host looks for a new version every 6 hours (off, 1, 6, 12 or 24 h).
+- **Banner in the menu** when an update is available, and a **red power
+  button** at the top right that restarts the server after a question.
+- **Update sources.** The server updates from where its folder was cloned.
+  More repositories are allowed on the host (`--add-source`) and then chosen
+  on the dashboard; a URL cannot be typed there.
+- New right "Server update & restart" for dashboard users (not given by
+  default, never for Viewer). Admins have it; interval and source are for
+  admins only.
+- Docs: "How to update" in the README, `docs/Software-Update.md`.
+
 Version 2.0.7 (stunned at station) changes:
 
 - **Stun refused by the radio: "stunned at station".** A radio that refuses
