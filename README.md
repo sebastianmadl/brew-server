@@ -174,7 +174,7 @@ cd /path/to/brew-server   # the folder you cloned
 sudo ./update.sh
 ```
 
-Your folder has no `update.sh` yet (it came with 2.0.8)? Fetch it once:
+Your folder has no `update.sh` yet (it came with 2.0.5)? Fetch it once:
 
 ```bash
 cd /path/to/brew-server

@@ -2,43 +2,7 @@
 
 All notable changes to brew-server, newest first.
 
-Version 2.0.12 (update log stays open) changes:
-
-- **Fix: "Log of the last run" on the Software update card closed again by
-  itself** a moment after it was opened (the card is redrawn at every
-  refresh). It now stays open or shut as you left it and keeps its scroll
-  position.
-
-Version 2.0.11 (update button and private repositories) changes:
-
-- **Fix: the update button could not reach a private repository** ("Could not
-  reach the update source", `could not read Username` in the log). Started by
-  the dashboard the script had no home directory and so found no stored git
-  login. It now uses root's, and `--install-button` remembers the home
-  directory whose login reaches the source; a failed login is named as such
-  with what to do. After the update run `sudo ./update.sh --install-button`
-  once more. The list of sources is readable by root only.
-- README: the Docker install command sets up the update button too, with the
-  command for servers that are installed already.
-
-Version 2.0.10 (update button offered) changes:
-
-- **`sudo ./update.sh` offers the update button.** The first time it is run
-  by hand it asks at the end whether to set up update and restart from the
-  dashboard (Enter = yes; a "no" is remembered; not asked with `--yes` or
-  without a terminal). The README names `--install-button` right after
-  "Run via Docker".
-
-Version 2.0.9 (own update sources) changes:
-
-- **Own update sources for testing and development.** `sudo ./update.sh
-  --add-source NAME URL [BRANCH]` allows your own repository or branch on the
-  host, `--source NAME` (or the dashboard) switches to it, `--source default`
-  goes back. The chosen source now also stays in use without the update
-  button. Described in the README ("How to update") and in
-  `docs/Software-Update.md`.
-
-Version 2.0.8 (software update) changes:
+Version 2.0.5 (software update) changes:
 
 - **Update with one command: `sudo ./update.sh`.** The script finds the
   install (Docker Compose or systemd), backs up the config, the files you
@@ -57,38 +21,19 @@ Version 2.0.8 (software update) changes:
 - **Banner in the menu** when an update is available, and a **red power
   button** at the top right that restarts the server after a question.
 - **Update sources.** The server updates from where its folder was cloned.
-  More repositories are allowed on the host (`--add-source`) and then chosen
-  on the dashboard; a URL cannot be typed there.
+  For testing and development, own repositories and branches are allowed on
+  the host (`--add-source NAME URL [BRANCH]`) and then chosen with `--source
+  NAME` or on the dashboard; a URL cannot be typed there. The chosen source
+  stays in use, `--source default` goes back.
+- `sudo ./update.sh` run by hand offers to set up the update button the first
+  time (Enter = yes; a "no" is remembered), and the Docker install command in
+  the README sets it up too. For a private repository `--install-button`
+  finds and remembers the stored git login the helper needs; a read token in
+  the source URL works as well.
 - New right "Server update & restart" for dashboard users (not given by
   default, never for Viewer). Admins have it; interval and source are for
   admins only.
 - Docs: "How to update" in the README, `docs/Software-Update.md`.
-
-Version 2.0.7 (stunned at station) changes:
-
-- **Stun refused by the radio: "stunned at station".** A radio that refuses
-  the stun stays enabled itself, but the stations still bar its calls, SDS and
-  status until it is unstunned. It now shows "stunned at station" with an
-  info bubble (also on phones) instead of "stun refused", and the list says
-  why the radio refused. "Address mismatch" means the home network (MCC / MNC)
-  programmed in the radio differs from the cell's.
-
-Version 2.0.6 (Server settings fold) changes:
-
-- **Server settings: every card folds to its title bar.** The cards are closed
-  by default; a click on the title opens or closes one. What was opened stays
-  open in this browser, also after a reload. The switches and links in a title
-  bar keep working without folding the card, and the help button opens a
-  closed card.
-
-Version 2.0.5 (unstun no longer stays "enable pending") changes:
-
-- **Unstun: a radio that is enabled again leaves the list.** A radio that
-  answered the unstun with an error (seen: "address mismatch") but reports
-  itself enabled stayed "enable pending" for good. Its reported state now
-  counts (EN 300 392-7 clause A.6.3), whatever the result says.
-- A stunned radio shows "stunned" when it reports itself disabled, even if it
-  also sent an error.
 
 Version 2.0.4 (the ISSI allow list is on the Radios page) changes:
 
@@ -96,13 +41,27 @@ Version 2.0.4 (the ISSI allow list is on the Radios page) changes:
   Server settings to a third fold-out card "Allowed radios" next to "Stunned
   radios" and "Blocked radios". It shows whether the list is enforced, lists
   every admitted ISSI, registered or not, and takes an ISSI, a call sign or an
-  ISSI group. Enforcing and removing ask first.
-- While the list is enforced, a registered radio that is not on it carries a
-  "not allowed" chip.
-- Everybody who sees the Radios page sees the list. Changing it and the
-  Enforce switch stay with the admins.
-- The three cards fill the row: a single card in a row takes the full width.
-  On phones the "Show / hide" label is left out.
+  ISSI group. Enforcing and removing ask first. While the list is enforced, a
+  registered radio that is not on it carries a "not allowed" chip. Everybody
+  who sees the Radios page sees the list; changing it and the Enforce switch
+  stay with the admins. The three cards fill the row, and on phones the
+  "Show / hide" label is left out.
+- **Stun refused by the radio: "stunned at station".** A radio that refuses
+  the stun stays enabled itself, but the stations still bar its calls, SDS and
+  status until it is unstunned. It now shows "stunned at station" with an
+  info bubble (also on phones) instead of "stun refused", and the list says
+  why the radio refused. "Address mismatch" means the home network (MCC / MNC)
+  programmed in the radio differs from the cell's.
+- **Server settings: every card folds to its title bar.** The cards are closed
+  by default; a click on the title opens or closes one. What was opened stays
+  open in this browser, also after a reload. The switches and links in a title
+  bar keep working without folding the card, and the help button opens a
+  closed card.
+- **Unstun: a radio that is enabled again leaves the list.** A radio that
+  answered the unstun with an error (seen: "address mismatch") but reports
+  itself enabled stayed "enable pending" for good. Its reported state now
+  counts (EN 300 392-7 clause A.6.3), whatever the result says. A stunned
+  radio shows "stunned" when it reports itself disabled, even with an error.
 
 Version 2.0.3 (stun and block from the Radios page and the Directory) changes:
 
