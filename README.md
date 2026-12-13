@@ -207,6 +207,21 @@ Useful options (`./update.sh --help` lists all):
 | `sudo ./update.sh --install-button` | set up the update button of the dashboard |
 | `sudo ./update.sh --add-source NAME URL [BRANCH]` | allow another repository to be chosen on the dashboard |
 
+**Testing or developing? Add your own source.** The server updates from
+where its folder was cloned. To run your own fork or a test branch, allow it
+on the host under a name of your choice and switch to it:
+
+```bash
+sudo ./update.sh --add-source myfork https://github.com/YOU/brew-server.git my-branch
+sudo ./update.sh --source myfork      # update from it now
+sudo ./update.sh --list-sources       # what is allowed, and which one is followed
+```
+
+With the update button installed, the source is also chosen on the dashboard
+(*Server settings -> Software update -> Source*). The source you chose stays
+in use for later updates. `sudo ./update.sh --source default` goes back to
+where the folder was cloned from.
+
 Details, the other options and how the button works:
 [docs/Software-Update.md](docs/Software-Update.md).
 

@@ -2,6 +2,15 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.9 (own update sources) changes:
+
+- **Own update sources for testing and development.** `sudo ./update.sh
+  --add-source NAME URL [BRANCH]` allows your own repository or branch on the
+  host, `--source NAME` (or the dashboard) switches to it, `--source default`
+  goes back. The chosen source now also stays in use without the update
+  button. Described in the README ("How to update") and in
+  `docs/Software-Update.md`.
+
 Version 2.0.8 (software update) changes:
 
 - **Update with one command: `sudo ./update.sh`.** The script finds the

@@ -1080,9 +1080,13 @@ OLD_BRANCH="$(g symbolic-ref -q --short HEAD || true)"
 OLD_VERSION="$(version_at HEAD)"
 SWITCH=0   # 1: moving to another source, which need not be a fast-forward
 # The source chosen for this install (dashboard or --source) stays in use.
-if [[ -z "$SOURCE" && -z "$BRANCH" && -z "$REMOTE" && -f "$ETC_DIR/install.conf" ]] \
-        && [[ "$(sed -n 's/^C_REPO=//p' "$ETC_DIR/install.conf")" == "$(printf %q "$REPO")" ]]; then
-    SOURCE="$(active_source)"
+# The choice belongs to one checkout: the one of the update button, or the
+# one --source was last used in.
+if [[ -z "$SOURCE" && -z "$BRANCH" && -z "$REMOTE" ]]; then
+    if [[ -f "$ETC_DIR/install.conf" && "$(sed -n 's/^C_REPO=//p' "$ETC_DIR/install.conf")" == "$(printf %q "$REPO")" ]] \
+            || [[ -f "$ETC_DIR/active-repo" && "$(head -n1 "$ETC_DIR/active-repo")" == "$REPO" ]]; then
+        SOURCE="$(active_source)"
+    fi
 fi
 if [[ -n "$SOURCE" ]]; then
     source_lookup "$SOURCE" || die "'$SOURCE' is not an allowed update source (see --list-sources, --add-source)"
@@ -1096,6 +1100,7 @@ if [[ -n "$SOURCE" ]]; then
     TARGET_BRANCH="${OLD_BRANCH:-brew-update}"
     SWITCH=1
     if [[ "$SOURCE" != "$(active_source)" ]]; then mkdir -p "$ETC_DIR"; echo "$SOURCE" >"$ETC_DIR/active"; fi
+    echo "$REPO" >"$ETC_DIR/active-repo"
 else
     TARGET_BRANCH="${BRANCH:-$OLD_BRANCH}"
     [[ -n "$TARGET_BRANCH" ]] || die "the checkout is not on a branch (detached HEAD); give one with --branch NAME"

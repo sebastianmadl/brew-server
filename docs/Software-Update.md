@@ -90,6 +90,27 @@ sudo ./update.sh --remove-source NAME
 sudo ./update.sh --source NAME                    # update from it now
 ```
 
+**Own sources for testing and development.** Whoever tests a change or
+works on the code adds their own repository or branch as a source, under any
+name (letters, digits, `.`, `-` and `_`):
+
+```bash
+sudo ./update.sh --add-source myfork https://github.com/YOU/brew-server.git my-branch
+sudo ./update.sh --source myfork      # try your branch
+sudo ./update.sh --source default     # and back to where the folder was cloned from
+```
+
+`default` is made by the first `--add-source`: the repository and branch the
+folder followed until then.
+
+The same repository can be added several times with different branches (for
+example `stable` and `testing`). A private repository works with a read token
+in the URL (`https://user:token@github.com/...`) or with an SSH key of root.
+The source chosen last stays the one the server follows, also for the
+automatic check and the update button. Every switch is a normal update: backup
+first, health check after, and the old version comes back if the new one does
+not start; `--rollback` returns to the version before.
+
 The dashboard offers the allowed sources in a list; a URL cannot be typed
 there. This is on purpose: the helper builds and runs what it pulls as root on
 the host, so whoever may choose the repository owns the host. Credentials in a
