@@ -66,6 +66,14 @@ This needs systemd on the host (also with Docker). It installs
 and writes `/etc/brew-update/`. `sudo ./update.sh --uninstall-button` removes
 it again.
 
+**Private repositories.** The helper runs without a terminal, so git cannot
+ask for a login. `--install-button` looks for the stored git login that
+reaches the source (in the home directory of root and of the user who called
+`sudo`) and remembers where it found it; run it again after you changed the
+login. If there is none it says so; then allow the source with a read token in
+its URL (`--add-source NAME https://USER:TOKEN@github.com/OWNER/REPO.git
+BRANCH`). `/etc/brew-update/sources` is readable by root only.
+
 After that:
 
 - **Server settings -> Software update** (a card that folds like the others)

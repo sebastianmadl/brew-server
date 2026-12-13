@@ -2,6 +2,16 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.11 (update button and private repositories) changes:
+
+- **Fix: the update button could not reach a private repository** ("Could not
+  reach the update source", `could not read Username` in the log). Started by
+  the dashboard the script had no home directory and so found no stored git
+  login. It now uses root's, and `--install-button` remembers the home
+  directory whose login reaches the source; a failed login is named as such
+  with what to do. After the update run `sudo ./update.sh --install-button`
+  once more. The list of sources is readable by root only.
+
 Version 2.0.10 (update button offered) changes:
 
 - **`sudo ./update.sh` offers the update button.** The first time it is run

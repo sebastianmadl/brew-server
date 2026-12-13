@@ -156,6 +156,13 @@ if [[ $EUID -ne 0 ]]; then
     exec sudo BREW_BACKUP_DIR="$BACKUP_ROOT" bash "$BREW_UPDATE_ORIG" "$@"
 fi
 
+# Started by systemd (update button, timer) there is no HOME and no terminal:
+# git then finds no stored login for a private repository and must not ask.
+if [[ -z "${HOME:-}" || ! -d "$HOME" ]]; then
+    HOME="$(getent passwd 0 | cut -d: -f6)"; export HOME="${HOME:-/root}"
+fi
+[[ -t 0 ]] || export GIT_TERMINAL_PROMPT=0
+
 if [[ -z "${BREW_UPDATE_CHILD:-}" ]]; then
     { exec 9>/run/brew-update.lock; } 2>/dev/null || exec 9>/tmp/brew-update.lock
     flock -n 9 || die "another update is running"
@@ -757,6 +764,25 @@ load_install_conf() {
     CONFIG="$C_CONFIG"; UPDATE_DIR="$C_UPDATE_DIR"
     [[ -d "$REPO" ]] || die "checkout $REPO is gone; run --install-button again from the new place"
     OWNER="$(stat -c %U "$REPO")"
+    # The home whose git login worked when the button was set up.
+    if [[ -n "${C_HOME:-}" && -d "$C_HOME" ]]; then export HOME="$C_HOME"; fi
+}
+# Finds the home directory whose stored git login reaches URL BRANCH without a
+# terminal (as the helper runs): the current one, that of the user who called
+# sudo, root's. Prints it; fails when none does.
+git_login_home() {
+    local h seen=""
+    for h in "$HOME" "$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)" "$(getent passwd 0 | cut -d: -f6)"; do
+        [[ -n "$h" && -d "$h" && "$seen" != *"|$h|"* ]] || continue
+        seen+="|$h|"
+        if [[ "$OWNER" == root ]]; then
+            env HOME="$h" GIT_TERMINAL_PROMPT=0 git -C "$REPO" ls-remote --exit-code --heads "$1" "$2" >/dev/null 2>&1 </dev/null && { echo "$h"; return 0; }
+        else
+            as_owner env GIT_TERMINAL_PROMPT=0 git -C "$REPO" ls-remote --exit-code --heads "$1" "$2" >/dev/null 2>&1 </dev/null && { echo "$h"; return 0; }
+            return 1
+        fi
+    done
+    return 1
 }
 ud_run() { # runs a command as the owner of the update directory
     local uid gid
@@ -862,7 +888,14 @@ install_button() {
         mkdir "$UPDATE_DIR"; chown "$owner" "$UPDATE_DIR"; chmod 755 "$UPDATE_DIR"
     fi
     ensure_default_source
+    # The helper has no terminal: which stored git login reaches the source?
+    local git_home="$HOME" login_ok=1
+    source_lookup "$(active_source)" || source_lookup default || true
+    if [[ -n "${SRC_URL:-}" ]]; then
+        git_home="$(git_login_home "$SRC_URL" "$SRC_BRANCH")" || { git_home="$HOME"; login_ok=0; }
+    fi
     {
+        printf 'C_HOME=%q\n' "$git_home"
         printf 'C_MODE=%q\n' "$MODE"
         printf 'C_REPO=%q\n' "$REPO"
         printf 'C_SERVICE=%q\n' "$SERVICE"
@@ -870,7 +903,7 @@ install_button() {
         printf 'C_CONFIG=%q\n' "$CONFIG"
         printf 'C_UPDATE_DIR=%q\n' "$UPDATE_DIR"
     } >"$ETC_DIR/install.conf"
-    chmod 644 "$ETC_DIR/install.conf" "$ETC_DIR/sources"
+    chmod 644 "$ETC_DIR/install.conf"; chmod 600 "$ETC_DIR/sources"
 
     local script="$REPO/update.sh"
     cat >"$UNIT_DIR/brew-update.service" <<UNIT
@@ -920,6 +953,12 @@ UNIT
     BUTTON_ACTION=check
     button_run || true
     info "Open the dashboard: Server settings, Software update."
+    if [[ $login_ok -eq 0 ]]; then
+        warn "git cannot reach $(mask_url "$SRC_URL") without a terminal (private repository, login not stored?)."
+        warn "The button will say \"could not log in\". Store the login (git credential helper) and run"
+        warn "--install-button again, or allow the source with a read token in its URL:"
+        warn "  sudo $BREW_UPDATE_ORIG --add-source NAME https://USER:TOKEN@github.com/OWNER/REPO.git BRANCH"
+    fi
 }
 
 uninstall_button() {
@@ -1077,7 +1116,7 @@ case "$ACTION" in
             || die "branch '${SRC_ARGS[2]}' not found at ${SRC_ARGS[1]}"
         grep -v "^${SRC_ARGS[0]}|" "$ETC_DIR/sources" >"$ETC_DIR/sources.new" || true
         echo "${SRC_ARGS[0]}|${SRC_ARGS[1]}|${SRC_ARGS[2]}" >>"$ETC_DIR/sources.new"
-        mv -f "$ETC_DIR/sources.new" "$ETC_DIR/sources"; chmod 644 "$ETC_DIR/sources"
+        mv -f "$ETC_DIR/sources.new" "$ETC_DIR/sources"; chmod 600 "$ETC_DIR/sources"
         step "Source '${SRC_ARGS[0]}' allowed: ${SRC_ARGS[1]} (${SRC_ARGS[2]})"
         if [[ -f "$ETC_DIR/install.conf" ]]; then BUTTON_ACTION=check; button_run >/dev/null || true; fi
         exit 0 ;;
@@ -1136,8 +1175,17 @@ else
 fi
 
 step "Fetching $REMOTE/$REMOTE_BRANCH ($(mask_url "$(g remote get-url "$REMOTE" 2>/dev/null || echo "?")"))"
-g fetch -q "$REMOTE" "+refs/heads/$REMOTE_BRANCH:refs/remotes/$REMOTE/$REMOTE_BRANCH" \
-    || { note "RESULT=Could not reach the update source."; die "git fetch failed (network? branch '$REMOTE_BRANCH' on '$REMOTE'?)"; }
+if ! FETCH_ERR="$(g fetch -q "$REMOTE" "+refs/heads/$REMOTE_BRANCH:refs/remotes/$REMOTE/$REMOTE_BRANCH" 2>&1)"; then
+    [[ -z "$FETCH_ERR" ]] || echo "$FETCH_ERR" | sed -E 's#(://)[^/@ ]*@#\1#g' >&2
+    if grep -qiE 'could not read (Username|Password)|Authentication failed|terminal prompts disabled|Permission denied|Repository not found' <<<"$FETCH_ERR"; then
+        note "RESULT=Could not log in to the update source (private repository?). On the host: run sudo ./update.sh --install-button again, or allow the source with a read token in its URL."
+        die "git could not log in to '$REMOTE' (private repository?).
+       Stored login: run  sudo $BREW_UPDATE_ORIG --install-button  again (it finds and remembers it), or
+       read token:   sudo $BREW_UPDATE_ORIG --add-source NAME https://USER:TOKEN@github.com/OWNER/REPO.git BRANCH"
+    fi
+    note "RESULT=Could not reach the update source."
+    die "git fetch failed (network? branch '$REMOTE_BRANCH' on '$REMOTE'?)"
+fi
 NEW_COMMIT="$(g rev-parse "refs/remotes/$REMOTE/$REMOTE_BRANCH")"
 NEW_VERSION="$(version_at "$NEW_COMMIT")"
 note "OLD_VERSION=$OLD_VERSION"; note "OLD_COMMIT=$OLD_COMMIT"
