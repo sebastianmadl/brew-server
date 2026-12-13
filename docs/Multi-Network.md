@@ -140,13 +140,13 @@ across networks.
   `SERVICE_CALL_NETWORK` with the group and the station's own MNI before a
   `GROUP_TX` on a group of this network when that is how the station's
   radios have the group, going by what the station said of each radio
-  (`SERVICE_MS_NETWORK`) and group (`SERVICE_GROUP_NETWORK`). From 2.0.1;
-  before that such a station was heard by everybody but its own radios heard
+  (`SERVICE_MS_NETWORK`) and group (`SERVICE_GROUP_NETWORK`). Up to 2.0.0
+  such a station was heard by everybody but its own radios heard
   no group call from the server. Limits: all cells of the station must
   broadcast the same MNI, and a station plays a call on one address, so
   while a migrated radio and a radio at home there are in the same group
-  number, the call goes to the migrated one (as before). From
-  Bost FlowStation v0.8.1 (fork) the station itself takes the
+  number, the call goes to the migrated one (as before). A Bost
+  FlowStation newer than v0.8.0 takes the
   server's network as its own when the server has no link for its MNI: a
   migrated radio of the server's network gets the cell's GSSI as (V)GSSI,
   so both kinds are in one group and both get the call, with or without
