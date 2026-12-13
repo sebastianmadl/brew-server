@@ -30,6 +30,14 @@ Version 2.0.5 (software update) changes:
   the README sets it up too. For a private repository `--install-button`
   finds and remembers the stored git login the helper needs; a read token in
   the source URL works as well.
+- **Stations are told about an update or restart** (new Brew extension
+  `server-notice`, `SERVICE_SERVER_NOTICE` 0x30): when the build starts, two
+  seconds before the server stops, and the result with both versions when it
+  is back. A Basestation that supports it can report "server update running"
+  instead of an outage (FlowStation: one Telegram message that is edited at
+  the end with begin, end and downtime, and a tile in its dashboard menu).
+  Only for updates and restarts done with `update.sh` or the dashboard
+  button; other stations and servers see no difference.
 - New right "Server update & restart" for dashboard users (not given by
   default, never for Viewer). Admins have it; interval and source are for
   admins only.

@@ -143,6 +143,7 @@ inside the `brew-server-data` volume):
 | `settings.json` | server | `{"check_hours": 6, "source": "name"}` |
 | `status.json` | helper | state of the last run, versions, what is new, the allowed sources |
 | `log.txt` | helper | output of the last run |
+| `notice.json` | script | the step an update or restart is at, for the stations (below) |
 
 The helper takes nothing else from the server: an unknown word is ignored, an
 interval must be a number, a source must be in the host's list. It writes its
@@ -151,6 +152,19 @@ two files as the owner of the directory, not as root.
 HTTP API: `GET /api/update` (state), `POST /api/update` with
 `{"action": "check" | "update" | "restart"}`, `POST /api/update/settings` with
 `{"check_hours": 6, "source": "name"}` (admins).
+
+## What the stations are told
+
+An update or restart done with `update.sh` (by hand or with the button) is
+announced to the Basestations that support it (Brew extension
+`server-notice`, [Brew-Extensions.md](Brew-Extensions.md) section 12m):
+"update running" when the build starts, "restarting" two seconds before the
+server stops, and the result when it is back. FlowStation then posts one
+Telegram message "Brew server update is running" instead of "backhaul
+disconnected / connected" and edits it at the end with begin, end and how
+long the connection was down, and shows a tile in its dashboard menu while
+the update runs. A server restarted in another way (`docker restart`,
+`systemctl restart`) announces nothing.
 
 ## Notes
 

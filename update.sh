@@ -147,7 +147,12 @@ fi
 step() { echo "${B}==>${N} $*"; }
 info() { echo "    $*"; }
 warn() { echo "${Y}WARNING:${N} $*" >&2; }
-die()  { echo "${R}ERROR:${N} $*" >&2; exit 1; }
+die()  {
+    echo "${R}ERROR:${N} $*" >&2
+    # A run that told the stations "update running" and stops before the restart.
+    [[ "${NOTICE_PHASE:-}" != building ]] || notice "$NOTICE_KIND" failed || true
+    exit 1
+}
 
 # --- root ------------------------------------------------------------------
 if [[ $EUID -ne 0 ]]; then
@@ -528,6 +533,7 @@ build_and_restart() {
             step "Building the new image (this takes a few minutes)"
             compose build "$COMPOSE_SERVICE" || return 10
             step "Restarting $COMPOSE_SERVICE"
+            notice update restarting
             compose up -d "$COMPOSE_SERVICE" || return 20 ;;
         systemd|manual)
             step "Building (this takes a few minutes)"
@@ -547,6 +553,7 @@ build_and_restart() {
                 info "installed $b"
             done
             step "Restarting $SERVICE"
+            notice update restarting
             RESTARTS_BEFORE="$(systemctl show -p NRestarts --value "$SERVICE" 2>/dev/null || echo 0)"
             systemctl restart "$SERVICE" 9>&- || return 20 ;;
     esac
@@ -717,6 +724,41 @@ offer_button() {
         mkdir -p "$ETC_DIR"; : >"$ETC_DIR/button-declined"
         info "not asked again. Later: sudo $BREW_UPDATE_ORIG --install-button"
     fi
+    return 0
+}
+
+# --- notice for the stations ---------------------------------------------------
+# The server passes what is written to brew-update/notice.json on to its
+# stations (extension server-notice): they report a planned update or restart
+# instead of an outage. The directory is the one of the update button; the
+# server makes it when it starts, so this works without the button too.
+NOTICE_DIR=""; NOTICE_KIND=""; NOTICE_PHASE=""; NOTICE_START=0
+notice_dir() {
+    [[ -z "$NOTICE_DIR" ]] || return 0
+    local parent=""
+    if [[ -f "$ETC_DIR/install.conf" && "$(sed -n 's/^C_REPO=//p' "$ETC_DIR/install.conf")" == "$(printf %q "$REPO")" ]]; then
+        NOTICE_DIR="$(. "$ETC_DIR/install.conf" 2>/dev/null; echo "${C_UPDATE_DIR:-}")"
+    elif [[ "$MODE" == docker && -n "$CONTAINER" ]]; then
+        parent="$(docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$DATA_MOUNT\"}}{{.Source}}{{end}}{{end}}" "$CONTAINER" 2>/dev/null || true)"
+    elif [[ "$MODE" == systemd ]]; then
+        parent="$DATA_DIR"
+    fi
+    [[ -z "$parent" ]] || NOTICE_DIR="$parent/brew-update"
+    [[ -n "$NOTICE_DIR" && -d "$NOTICE_DIR" ]] || { NOTICE_DIR=""; return 1; }
+}
+notice() { # notice <update|restart> <building|restarting|done|failed|rolled_back>
+    NOTICE_KIND="$1"; NOTICE_PHASE="$2"
+    notice_dir || return 0
+    local now keep="${UPDATE_DIR:-}"
+    now="$(date +%s%3N)"
+    [[ "$NOTICE_START" != 0 ]] || NOTICE_START="$now"
+    UPDATE_DIR="$NOTICE_DIR"
+    printf '{"seq":%s,"started_ms":%s,"kind":"%s","phase":"%s","from":"%s","to":"%s"}\n' "$now" "$NOTICE_START" "$1" "$2" \
+        "$(tr -cd 'A-Za-z0-9._+-' <<<"${OLD_VERSION:-}" | head -c 32)" "$(tr -cd 'A-Za-z0-9._+-' <<<"${NEW_VERSION:-}" | head -c 32)" \
+        | ud_write notice.json 2>/dev/null || true
+    UPDATE_DIR="$keep"
+    # The server looks once a second: give it time to tell the stations before it stops.
+    [[ "$2" != restarting ]] || sleep 2
     return 0
 }
 
@@ -1126,13 +1168,14 @@ case "$ACTION" in
             [[ "$a" == [yYjJ]* ]] || exit 0
         fi
         step "Restarting"
+        notice restart restarting
         case "$MODE" in
             docker)  compose restart "$COMPOSE_SERVICE" ;;
             systemd) RESTARTS_BEFORE="$(systemctl show -p NRestarts --value "$SERVICE" 2>/dev/null || echo 0)"
                      systemctl restart "$SERVICE" 9>&- ;;
             *) die "manual install: restart it yourself" ;;
         esac
-        if health_check; then note "RESULT=Restarted."; echo "${G}Restarted.${N}"; exit 0; fi
+        if health_check; then notice restart "done"; note "RESULT=Restarted."; echo "${G}Restarted.${N}"; exit 0; fi
         note "RESULT=The server did not come up after the restart."
         die "the server did not come up after the restart" ;;
 esac
@@ -1248,6 +1291,7 @@ if [[ $ASSUME_YES -eq 0 ]]; then
     [[ "$a" == [yYjJ]* ]] || { echo "Nothing changed."; exit 0; }
 fi
 
+notice update building
 mkdir -p "$BACKUP_ROOT"
 make_backup
 
@@ -1288,6 +1332,7 @@ if [[ $rc -eq 0 ]] && health_check; then
     echo "${G}${B}brew-server updated: ${OLD_VERSION:-?} -> ${NEW_VERSION:-?}${N}"
     info "backup: $BACKUP   (go back with: sudo $BREW_UPDATE_ORIG --rollback)"
     note "RESULT=Updated from ${OLD_VERSION:-?} to ${NEW_VERSION:-?}."
+    notice update "done"
     offer_button
     exit 0
 fi
@@ -1298,5 +1343,6 @@ if [[ $NO_ROLLBACK -eq 1 ]]; then
 fi
 warn "the new version did not come up; rolling back"
 rollback "$BACKUP"
+notice update rolled_back
 note "RESULT=Version ${NEW_VERSION:-?} did not start. Rolled back to ${OLD_VERSION:-?}."
 die "update to ${NEW_VERSION:-?} failed and was rolled back to ${OLD_VERSION:-?}. Backup and logs: $BACKUP"
