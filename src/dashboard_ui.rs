@@ -216,7 +216,7 @@ a.tile{color:inherit;cursor:pointer}
 .tgh{cursor:pointer;user-select:none}.tgh .chev{display:inline-block;width:14px;color:var(--text3);transition:transform .15s}.tgh[aria-expanded=true] .chev{transform:rotate(90deg)}
 .card.shut .ch.tgh{border-bottom:0}
 .tgadd{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 18px;border-bottom:1px solid var(--sep)}
-.foldrow{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}.foldrow>*{flex:1 1 430px;min-width:0;max-width:100%;margin:0}.fold .shh{font-size:12px}@media(max-width:560px){.fold .shh{display:none}}.foldrow:empty{display:none}.ract{display:grid;gap:14px}.ract>div{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;font-size:13.5px;line-height:1.45;color:var(--text2)}.ract .btn{justify-content:center}
+.foldrow{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}.foldrow>*{flex:1 1 430px;min-width:0;max-width:100%;margin:0}.fold .shh{font-size:12px}@media(max-width:560px){.fold .shh{display:none}}.foldrow:empty{display:none}.sfold>.ch:first-child{cursor:pointer}.sfold>.ch:first-child::before{content:'\25B8';order:-1;color:var(--text3);font-size:12px;transition:transform .15s}.sfold:not(.shut)>.ch:first-child::before{transform:rotate(90deg)}.sfold.shut>.ch:first-child~*{display:none!important}.sfold.shut>.ch:first-child{border-bottom:0}.ract{display:grid;gap:14px}.ract>div{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;font-size:13.5px;line-height:1.45;color:var(--text2)}.ract .btn{justify-content:center}
 .fold>summary{cursor:pointer;list-style:none}.fold>summary::-webkit-details-marker{display:none}.fold:not([open])>summary{border-bottom:0}.fold>summary .chev{transition:transform .15s;color:var(--text3)}.fold[open]>summary .chev{transform:rotate(90deg)}
 .tw th.act,.tw td.act{position:sticky;right:0;z-index:2;background:var(--bg2);text-align:right;white-space:nowrap;box-shadow:-1px 0 0 var(--border)}.tw th.act{background:linear-gradient(color-mix(in srgb,var(--text) 2.5%,transparent),color-mix(in srgb,var(--text) 2.5%,transparent)),var(--bg2)}
 .tgsaved{border-top:1px solid var(--sep)}.tgsaved>summary{padding:12px 18px;cursor:pointer;font-weight:650;font-size:14px;list-style-position:inside}
@@ -949,8 +949,35 @@ function render(force){
     // Inner scrollers (change log, wide tables) keep their position across a re-render.
     const c=$('content'),pos=[...c.querySelectorAll('.tw')].map(e=>[e.scrollTop,e.scrollLeft]);
     c.innerHTML=html;lastSig=html;
-    c.querySelectorAll('.tw').forEach((e,i)=>{const q=pos[i];if(q&&(q[0]||q[1])){e.scrollTop=q[0];e.scrollLeft=q[1];}});}
+    c.querySelectorAll('.tw').forEach((e,i)=>{const q=pos[i];if(q&&(q[0]||q[1])){e.scrollTop=q[0];e.scrollLeft=q[1];}});
+    if(p==='settings')foldSettings(c);}
 }
+// Server settings: every card folds to its title bar. Closed by default; what was opened stays
+// open (per browser). A click on a control inside the title bar does not fold the card. The
+// handlers sit on the document: some cards rebuild their own content between page renders.
+const setOpen=()=>{try{return JSON.parse(localStorage.getItem('brew-settings-open')||'{}')||{};}catch(e){return {};}};
+const setKey=card=>{const h=card.querySelector(':scope>.ch:first-child h2');return h?h.textContent.trim():'';};
+function foldSettings(c){
+  const open=setOpen();
+  c.querySelectorAll(':scope>.card').forEach(card=>{
+    const ch=card.querySelector(':scope>.ch:first-child'),key=setKey(card);if(!ch||!key)return;
+    card.classList.add('sfold');card.classList.toggle('shut',!open[key]);
+    ch.tabIndex=0;ch.setAttribute('role','button');ch.setAttribute('aria-expanded',String(!!open[key]));
+  });
+}
+function foldFlip(card,want){
+  const key=setKey(card),shut=want===undefined?!card.classList.contains('shut'):!want;
+  card.classList.toggle('shut',shut);const ch=card.querySelector(':scope>.ch:first-child');if(ch)ch.setAttribute('aria-expanded',String(!shut));
+  const o=setOpen();if(shut)delete o[key];else o[key]=1;try{localStorage.setItem('brew-settings-open',JSON.stringify(o));}catch(e){}
+}
+document.addEventListener('click',e=>{
+  const ch=e.target.closest('.sfold>.ch:first-child');if(!ch)return;const card=ch.parentElement;
+  // The help button of a closed card opens it, so the help can be seen.
+  if(e.target.closest('.help')){if(card.classList.contains('shut'))foldFlip(card,true);return;}
+  if(e.target.closest('button,a,input,select,label,textarea'))return;
+  foldFlip(card);
+},true);
+document.addEventListener('keydown',e=>{const ch=e.target.closest&&e.target.closest('.sfold>.ch:first-child');if(ch&&e.target===ch&&(e.key==='Enter'||e.key===' ')){e.preventDefault();foldFlip(ch.parentElement);}});
 const R={};
 // Other networks a call or SDS crossed (Multi Network): where it went, where it came from.
 function netChips(x){
@@ -3721,6 +3748,18 @@ setInterval(()=>{if(UI.page==='overview'||UI.page==='calls')render();},1000);
 #[cfg(test)]
 mod tests {
     use super::PAGE_HTML;
+
+    /// Every card of the Server settings folds to its title bar, closed by default, and keeps
+    /// what was opened in the browser.
+    #[test]
+    fn the_server_settings_cards_fold() {
+        let page = PAGE_HTML;
+        assert!(page.contains("if(p==='settings')foldSettings(c);"), "applied after each render of the page");
+        assert!(page.contains("card.classList.toggle('shut',!open[key]);") && page.contains("localStorage.setItem('brew-settings-open'"), "closed unless opened before");
+        assert!(page.contains(".sfold.shut>.ch:first-child~*{display:none!important}"), "a closed card shows only its title bar");
+        assert!(page.contains("if(e.target.closest('button,a,input,select,label,textarea'))return;"), "a control in the title bar does not fold the card");
+        assert!(page.contains("if(e.target.closest('.help')){if(card.classList.contains('shut'))foldFlip(card,true);return;}"), "the help of a closed card opens it");
+    }
 
     /// Stun and block are worked from the Radios page (and the Directory), not from the Server
     /// settings: one actions button per radio, a chip with the state, and two fold-out cards

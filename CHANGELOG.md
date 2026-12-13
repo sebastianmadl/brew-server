@@ -2,6 +2,14 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.6 (Server settings fold) changes:
+
+- **Server settings: every card folds to its title bar.** The cards are closed
+  by default; a click on the title opens or closes one. What was opened stays
+  open in this browser, also after a reload. The switches and links in a title
+  bar keep working without folding the card, and the help button opens a
+  closed card.
+
 Version 2.0.5 (unstun no longer stays "enable pending") changes:
 
 - **Unstun: a radio that is enabled again leaves the list.** A radio that
