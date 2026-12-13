@@ -2,6 +2,13 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.12 (update log stays open) changes:
+
+- **Fix: "Log of the last run" on the Software update card closed again by
+  itself** a moment after it was opened (the card is redrawn at every
+  refresh). It now stays open or shut as you left it and keeps its scroll
+  position.
+
 Version 2.0.11 (update button and private repositories) changes:
 
 - **Fix: the update button could not reach a private repository** ("Could not
