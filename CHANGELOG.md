@@ -2,6 +2,20 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.4 (the ISSI allow list is on the Radios page) changes:
+
+- **Allowed radios are on the Radios page.** The ISSI allow list moved from
+  Server settings to a third fold-out card "Allowed radios" next to "Stunned
+  radios" and "Blocked radios". It shows whether the list is enforced, lists
+  every admitted ISSI, registered or not, and takes an ISSI, a call sign or an
+  ISSI group. Enforcing and removing ask first.
+- While the list is enforced, a registered radio that is not on it carries a
+  "not allowed" chip.
+- Everybody who sees the Radios page sees the list. Changing it and the
+  Enforce switch stay with the admins.
+- The three cards fill the row: a single card in a row takes the full width.
+  On phones the "Show / hide" label is left out.
+
 Version 2.0.3 (stun and block from the Radios page and the Directory) changes:
 
 - **Stun and block are on the Radios page.** One "Actions" button per radio on
