@@ -2,6 +2,14 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.10 (update button offered) changes:
+
+- **`sudo ./update.sh` offers the update button.** The first time it is run
+  by hand it asks at the end whether to set up update and restart from the
+  dashboard (Enter = yes; a "no" is remembered; not asked with `--yes` or
+  without a terminal). The README names `--install-button` right after
+  "Run via Docker".
+
 Version 2.0.9 (own update sources) changes:
 
 - **Own update sources for testing and development.** `sudo ./update.sh

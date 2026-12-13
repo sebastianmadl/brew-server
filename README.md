@@ -148,6 +148,13 @@ cargo run --release -- sample/brew-server.toml   # the example; copy and edit it
 docker compose up --build
 ```
 
+To update and restart the server from its dashboard later, set up the update
+button once on the host (needs systemd; see [How to update](#how-to-update)):
+
+```bash
+sudo ./update.sh --install-button
+```
+
 ## How to update
 
 Run the update script. It finds the install by itself (Docker Compose or
@@ -173,6 +180,9 @@ sudo bash update.sh
 ```bash
 sudo ./update.sh --install-button
 ```
+
+`sudo ./update.sh` offers this by itself the first time you run it (Enter =
+yes; a "no" is remembered).
 
 From then on the dashboard does it: *Server settings -> Software update*
 shows the running and the newest version with **Update now**, **Check now**

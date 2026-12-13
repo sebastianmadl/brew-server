@@ -53,6 +53,10 @@ Set it up once, on the host, in the brew-server folder:
 sudo ./update.sh --install-button
 ```
 
+A plain `sudo ./update.sh` started by hand offers this once at its end (Enter
+= yes). A "no" is remembered in `/etc/brew-update/button-declined`, and it
+does not ask with `--yes` or without a terminal.
+
 This needs systemd on the host (also with Docker). It installs
 
 - `brew-update.path` / `brew-update.service`: run a request from the dashboard,

@@ -691,6 +691,28 @@ guess_upstream() { # guess_upstream <local branch>
     return 0
 }
 
+# Asked once, at the end of a run somebody started by hand: set up the update
+# button of the dashboard? Not without a terminal, not with --yes, and not
+# again after a "no".
+offer_button() {
+    [[ $ASSUME_YES -eq 0 && -t 0 && -t 1 ]] || return 0
+    [[ "$MODE" == docker || "$MODE" == systemd ]] || return 0
+    [[ -d /run/systemd/system ]] && command -v systemctl >/dev/null 2>&1 || return 0
+    [[ ! -f "$ETC_DIR/install.conf" && ! -f "$ETC_DIR/button-declined" ]] || return 0
+    local a
+    echo
+    echo "${B}Update and restart from the dashboard?${N} A small helper on this host then"
+    echo "runs this script when an admin clicks \"Update now\" or \"Restart server\"."
+    read -r -p "Set it up now? [Y/n] " a || a=n
+    if [[ -z "$a" || "$a" == [yYjJ]* ]]; then
+        ( install_button ) || warn "the update button was not set up; try again with: sudo $BREW_UPDATE_ORIG --install-button"
+    else
+        mkdir -p "$ETC_DIR"; : >"$ETC_DIR/button-declined"
+        info "not asked again. Later: sudo $BREW_UPDATE_ORIG --install-button"
+    fi
+    return 0
+}
+
 # --- update sources ----------------------------------------------------------
 # The repositories this host may update from: $ETC_DIR/sources, one
 # "name|url|branch" per line, written only by root on this host. The dashboard
@@ -912,6 +934,7 @@ uninstall_button() {
         source "$ETC_DIR/install.conf"
         [[ -n "${C_UPDATE_DIR:-}" ]] && rm -f "$C_UPDATE_DIR/status.json" "$C_UPDATE_DIR/log.txt" "$C_UPDATE_DIR/request"
         rm -f "$ETC_DIR/install.conf" "$ETC_DIR/last-check"
+        : >"$ETC_DIR/button-declined"   # removed on purpose: do not offer it again
     fi
     step "Update button removed (the allowed sources in $ETC_DIR/sources are kept)"
 }
@@ -1124,7 +1147,10 @@ FAST_FORWARD=1
 if [[ "$NEW_COMMIT" == "$OLD_COMMIT" && "$TARGET_BRANCH" == "$OLD_BRANCH" ]]; then
     echo "${G}Up to date:${N} $OLD_VERSION (${OLD_COMMIT:0:7})"
     note "RESULT=Up to date."
-    [[ $FORCE -eq 1 && $CHECK_ONLY -eq 0 ]] || exit 0
+    if [[ $FORCE -eq 0 || $CHECK_ONLY -eq 1 ]]; then
+        [[ $CHECK_ONLY -eq 1 ]] || offer_button
+        exit 0
+    fi
     info "--force: rebuilding anyway"
 elif ! g merge-base --is-ancestor "$OLD_COMMIT" "$NEW_COMMIT"; then
     FAST_FORWARD=0
@@ -1214,6 +1240,7 @@ if [[ $rc -eq 0 ]] && health_check; then
     echo "${G}${B}brew-server updated: ${OLD_VERSION:-?} -> ${NEW_VERSION:-?}${N}"
     info "backup: $BACKUP   (go back with: sudo $BREW_UPDATE_ORIG --rollback)"
     note "RESULT=Updated from ${OLD_VERSION:-?} to ${NEW_VERSION:-?}."
+    offer_button
     exit 0
 fi
 
