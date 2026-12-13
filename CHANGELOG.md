@@ -11,6 +11,8 @@ Version 2.0.11 (update button and private repositories) changes:
   directory whose login reaches the source; a failed login is named as such
   with what to do. After the update run `sudo ./update.sh --install-button`
   once more. The list of sources is readable by root only.
+- README: the Docker install command sets up the update button too, with the
+  command for servers that are installed already.
 
 Version 2.0.10 (update button offered) changes:
 

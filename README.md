@@ -145,11 +145,18 @@ cargo run --release -- sample/brew-server.toml   # the example; copy and edit it
 ## Run via Docker
 
 ```bash
-docker compose up --build
+docker compose up -d --build && sudo ./update.sh --install-button
 ```
 
-To update and restart the server from its dashboard later, set up the update
-button once on the host (needs systemd; see [How to update](#how-to-update)):
+The first part builds and starts the server in the background (`docker
+compose logs -f` shows its log). The second part sets up the update button
+on the host, so that the server can be updated and restarted from its
+dashboard (*Server settings -> Software update*); it needs systemd on the
+host. Leave it away if you do not want that; `docker compose up --build`
+alone runs the server in the foreground as before.
+
+**Already installed?** Run this once in the brew-server folder, or the
+dashboard only shows "not set up" (see [How to update](#how-to-update)):
 
 ```bash
 sudo ./update.sh --install-button
