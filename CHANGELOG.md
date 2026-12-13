@@ -2,6 +2,15 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.7 (stunned at station) changes:
+
+- **Stun refused by the radio: "stunned at station".** A radio that refuses
+  the stun stays enabled itself, but the stations still bar its calls, SDS and
+  status until it is unstunned. It now shows "stunned at station" with an
+  info bubble (also on phones) instead of "stun refused", and the list says
+  why the radio refused. "Address mismatch" means the home network (MCC / MNC)
+  programmed in the radio differs from the cell's.
+
 Version 2.0.6 (Server settings fold) changes:
 
 - **Server settings: every card folds to its title bar.** The cards are closed

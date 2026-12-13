@@ -205,7 +205,7 @@ a.tile{color:inherit;cursor:pointer}
 .ch h2{margin:0;font-size:15px;font-weight:650}
 .ch .cnt{font:600 11.5px var(--mono);color:var(--text3)}
 .ch a{font-size:12.5px;font-weight:600}
-.help{width:22px;height:22px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;color:var(--text3);font:700 11px var(--sans);cursor:pointer;background:none;padding:0}
+.help{width:22px;height:22px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;color:var(--text3);font:700 11px var(--sans);cursor:pointer;background:none;padding:0}.help.stuni{display:inline-grid;vertical-align:middle;width:18px;height:18px;margin-left:5px;font-size:10px;font-style:italic}
 .help[aria-expanded=true]{color:var(--accent2);border-color:var(--accent2)}
 .note{padding:12px 18px;font-size:12.5px;color:var(--text2);background:color-mix(in srgb,var(--accent2) 6%,transparent);border-top:1px solid var(--sep);display:flex;gap:10px}
 .note[hidden]{display:none}
@@ -3661,11 +3661,15 @@ async function issiMany(which,method,list){const msg=which==='blacklist'?'blk-ms
 // Result of U-DISABLE STATUS, EN 300 392-7 table A.53.
 const STUN_RES=['','address mismatch','TEI mismatch','TEI and address mismatch','authentication is required','encryption is required','encryption and authentication are required','authentication not supported'];
 const stunOf=i=>(D.stun||[]).find(x=>x.issi===i);
-const stunSt=x=>{const r=x.report;return !x.disable?['i','enable pending']:r&&r.disabled?['w','stunned']:r&&r.result?['d','stun refused']:['i','stun sent'];};
-const STUN_TIP={'stunned':'Temporarily disabled over the air; the radio confirmed it','stun sent':'Stun sent; no answer from the radio yet','stun refused':'The radio refused the stun','enable pending':'Unstun sent; the radio has not confirmed it yet'};
-const stunChip=i=>{const x=stunOf(i);if(!x)return '';const [c,t]=stunSt(x);return ` <span class="chip ${c}" title="${STUN_TIP[t]}">${t}</span>`;};
+// A radio that refuses the stun stays enabled (EN 300 392-7 clause 5.4.6), but the stations with
+// ms-disable still bar its calls, SDS and status until it is unstunned: "stunned at station".
+const stunSt=x=>{const r=x.report;return !x.disable?['i','enable pending']:r&&r.disabled?['w','stunned']:r&&r.result?['d','stunned at station']:['i','stun sent'];};
+const STUN_TIP={'stunned':'Temporarily disabled over the air; the radio confirmed it','stun sent':'Stun sent; no answer from the radio yet','stunned at station':'The radio refused the stun (see the reason in the list) and stays enabled itself; the stations still bar its calls, SDS and status until it is unstunned. Address mismatch: the home network programmed in the radio differs from the MCC / MNC of the cell.','enable pending':'Unstun sent; the radio has not confirmed it yet'};
+// "stunned at station" gets an info bubble that also works on phones (no hover there).
+const stunInfo=t=>t==='stunned at station'?`<button class="help stuni" aria-label="What does stunned at station mean?" title="What does this mean?" onclick="event.stopPropagation();tellSheet('Stunned at station',STUN_TIP['stunned at station'])">i</button>`:'';
+const stunChip=i=>{const x=stunOf(i);if(!x)return '';const [c,t]=stunSt(x);return ` <span style="white-space:nowrap"><span class="chip ${c}" title="${STUN_TIP[t]}">${t}</span>${stunInfo(t)}</span>`;};
 const stunBtn=i=>{const x=stunOf(i);return x&&x.disable?`<button class="btn" title="Enable this radio again (D-ENABLE)" onclick="stunSet('DELETE',[${i}])">Unstun</button>`:`<button class="btn" title="Temporarily disable this radio over the air (D-DISABLE)" onclick="stunSet('POST',[${i}])">Stun</button>`;};
-const stunAns=x=>{const r=x.report;if(!r)return 'no answer from the radio yet';const by=`${r.station?esc(r.station)+' · ':''}${ago(r.at_ms)} ago`;return r.result?`${esc(STUN_RES[r.result]||'code '+r.result)} · ${by}`:`radio answered ${r.disabled?'disabled':'enabled'} · ${by}`;};
+const stunAns=x=>{const r=x.report;if(!r)return 'no answer from the radio yet';const by=`${r.station?esc(r.station)+' · ':''}${ago(r.at_ms)} ago`;return r.result?`radio refused: ${esc(STUN_RES[r.result]||'code '+r.result)}${x.disable&&!r.disabled?', still barred at the stations':''} · ${by}`:`radio answered ${r.disabled?'disabled':'enabled'} · ${by}`;};
 // The server's block list ([blacklist]) on the Radios page, next to the stun list.
 const blkHas=i=>(D.blk||[]).includes(+i);
 const blkChip=i=>blkHas(i)?' <span class="chip d" title="Blocked at this server: no group calls, individual calls or SDS">blocked</span>':'';
@@ -3715,10 +3719,10 @@ async function blkSet(method,list){
   UI.blkOpen=true;setMsg('blk-msg',err?'err':'ok',err?(n?`${n} applied, then: ${err}`:err):method==='DELETE'?'Unblocked, applied at once.':n===1?'Blocked, applied at once.':`${n} radios blocked, applied at once.`);
   try{D.blk=await getJ('/api/config/blacklist');}catch(e){}render(true);}
 function stunCard(st,sm){
-  return `<details class="card fold" ${UI.stunOpen?'open':''} ontoggle="UI.stunOpen=this.open"><summary class="ch"><span class="chev" aria-hidden="true">&#9656;</span><h2>Stunned radios</h2><span class="cnt">${st.filter(x=>x.disable).length}</span><button class="help" aria-expanded="${!!UI.help.stun}" aria-controls="h-stun" onclick="event.preventDefault();UI.help.stun=!UI.help.stun;if(UI.help.stun)UI.stunOpen=true;render(true)" title="What is this?">?<span class="sr">Explain</span></button><span class="sp"></span><span class="mut shh">Show / hide</span></summary>${helpNote('stun','A stunned radio is temporarily disabled over the air (D-DISABLE, EN 300 392-7 clause 5.4): it makes and gets no calls, SDS or status until it is unstunned here (D-ENABLE). It needs a station with the <code>ms-disable</code> extension and a radio programmed to accept enable/disable. A radio that is off gets the command when it next registers, and an unstun stays listed as <i>enable pending</i> until a radio confirms it. The command is sent without authentication; a radio that asks for it refuses. There is no permanent disable. Stun and Unstun need the right <i>DGNA &amp; Radio actions: send</i>.')}
+  return `<details class="card fold" ${UI.stunOpen?'open':''} ontoggle="UI.stunOpen=this.open"><summary class="ch"><span class="chev" aria-hidden="true">&#9656;</span><h2>Stunned radios</h2><span class="cnt">${st.filter(x=>x.disable).length}</span><button class="help" aria-expanded="${!!UI.help.stun}" aria-controls="h-stun" onclick="event.preventDefault();UI.help.stun=!UI.help.stun;if(UI.help.stun)UI.stunOpen=true;render(true)" title="What is this?">?<span class="sr">Explain</span></button><span class="sp"></span><span class="mut shh">Show / hide</span></summary>${helpNote('stun','A stunned radio is temporarily disabled over the air (D-DISABLE, EN 300 392-7 clause 5.4): it makes and gets no calls, SDS or status until it is unstunned here (D-ENABLE). It needs a station with the <code>ms-disable</code> extension and a radio programmed to accept enable/disable. A radio that is off gets the command when it next registers, and an unstun stays listed as <i>enable pending</i> until a radio confirms it. The command is sent without authentication; a radio that asks for it refuses. A radio that refuses shows <i>stunned at station</i>: it stays enabled itself, but the stations keep barring its calls, SDS and status until it is unstunned. <i>Address mismatch</i> means the home network (MCC / MNC) programmed in the radio differs from the MCC / MNC of the cell. There is no permanent disable. Stun and Unstun need the right <i>DGNA &amp; Radio actions: send</i>.')}
    ${sm?`<div style="padding:14px 18px 4px">${cfBox('stun')}</div>`:''}
    <div class="tw"><table><thead><tr><th>ISSI</th><th>State</th>${sm?'<th class="act"><span class="sr">Unstun</span></th>':''}</tr></thead><tbody>
-   ${st.map(x=>{const [c,t]=stunSt(x);return `<tr><td>${issiCell(x.issi,true)}</td><td><span class="chip ${c}">${t}</span><span class="sub">${stunAns(x)}</span></td>${sm?`<td class="act">${x.disable?`<button class="btn" onclick="stunSet('DELETE',[${x.issi}])">Unstun</button>`:''}</td>`:''}</tr>`;}).join('')||`<tr><td colspan="${sm?3:2}" class="mut">No radio is stunned</td></tr>`}
+   ${st.map(x=>{const [c,t]=stunSt(x);return `<tr><td>${issiCell(x.issi,true)}</td><td><span style="white-space:nowrap"><span class="chip ${c}" title="${STUN_TIP[t]}">${t}</span>${stunInfo(t)}</span><span class="sub">${stunAns(x)}</span></td>${sm?`<td class="act">${x.disable?`<button class="btn" onclick="stunSet('DELETE',[${x.issi}])">Unstun</button>`:''}</td>`:''}</tr>`;}).join('')||`<tr><td colspan="${sm?3:2}" class="mut">No radio is stunned</td></tr>`}
    </tbody></table></div>${msgDiv('stun-msg','padding:12px 18px')}</details>`;
 }
 async function stunSet(method,list){
@@ -3788,10 +3792,13 @@ mod tests {
         for open in ["UI.stunOpen", "UI.blkOpen"] {
             assert!(page.contains(&format!(r#"<details class="card fold" ${{{open}?'open':''}} ontoggle="{open}=this.open">"#)), "{open}: the list folds");
         }
-        for t in ["'stunned'", "'stun sent'", "'stun refused'", "'enable pending'"] {
+        for t in ["'stunned'", "'stun sent'", "'stunned at station'", "'enable pending'"] {
             assert!(page.contains(t), "state {t}");
         }
         assert!(page.contains("'authentication is required'"), "the radio's reason is named (EN 300 392-7 Table A.53)");
+        assert!(page.contains("r&&r.result?['d','stunned at station']"), "a refused stun is shown as stunned at station");
+        assert!(page.contains("still barred at the stations"), "the answer says the stations still bar the radio");
+        assert!(page.contains("tellSheet('Stunned at station',STUN_TIP['stunned at station'])"), "an info bubble explains it, also on phones");
         assert!(page.contains("blkSet('${bl?'DELETE':'POST'}',[${i}])") && page.contains("stunSet('${st?'DELETE':'POST'}',[${i}])"), "Stun and Block share the dialog of a radio");
         assert!(page.contains("${K==='issi'?stunChip(+k)+blkChip(+k):''}") && page.contains("${sm?radioMenu(k,true):''}") && page.contains("...hid,...held]"), "the Directory shows the state and offers the same dialog");
     }
