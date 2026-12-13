@@ -3634,7 +3634,7 @@ async function issiMany(which,method,list){const msg=which==='blacklist'?'blk-ms
 // Result of U-DISABLE STATUS, EN 300 392-7 table A.53.
 const STUN_RES=['','address mismatch','TEI mismatch','TEI and address mismatch','authentication is required','encryption is required','encryption and authentication are required','authentication not supported'];
 const stunOf=i=>(D.stun||[]).find(x=>x.issi===i);
-const stunSt=x=>{const r=x.report;return !x.disable?['i','enable pending']:r&&r.result?['d','stun refused']:r&&r.disabled?['w','stunned']:['i','stun sent'];};
+const stunSt=x=>{const r=x.report;return !x.disable?['i','enable pending']:r&&r.disabled?['w','stunned']:r&&r.result?['d','stun refused']:['i','stun sent'];};
 const STUN_TIP={'stunned':'Temporarily disabled over the air; the radio confirmed it','stun sent':'Stun sent; no answer from the radio yet','stun refused':'The radio refused the stun','enable pending':'Unstun sent; the radio has not confirmed it yet'};
 const stunChip=i=>{const x=stunOf(i);if(!x)return '';const [c,t]=stunSt(x);return ` <span class="chip ${c}" title="${STUN_TIP[t]}">${t}</span>`;};
 const stunBtn=i=>{const x=stunOf(i);return x&&x.disable?`<button class="btn" title="Enable this radio again (D-ENABLE)" onclick="stunSet('DELETE',[${i}])">Unstun</button>`:`<button class="btn" title="Temporarily disable this radio over the air (D-DISABLE)" onclick="stunSet('POST',[${i}])">Stun</button>`;};

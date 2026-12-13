@@ -2,6 +2,15 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.5 (unstun no longer stays "enable pending") changes:
+
+- **Unstun: a radio that is enabled again leaves the list.** A radio that
+  answered the unstun with an error (seen: "address mismatch") but reports
+  itself enabled stayed "enable pending" for good. Its reported state now
+  counts (EN 300 392-7 clause A.6.3), whatever the result says.
+- A stunned radio shows "stunned" when it reports itself disabled, even if it
+  also sent an error.
+
 Version 2.0.4 (the ISSI allow list is on the Radios page) changes:
 
 - **Allowed radios are on the Radios page.** The ISSI allow list moved from
