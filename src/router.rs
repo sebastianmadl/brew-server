@@ -80,6 +80,16 @@ pub const EMERGENCY_PRIORITY: u8 = 15;
 struct RssiReport {
     issi: u32,
     rssi_dbfs: f32,
+    /// Extension `rssi-dbm`: the same level in dBm from the station's measuring
+    /// table, and what has to be said about it (see `rx_level::Dbm`).
+    #[serde(default)]
+    rssi_dbm: Option<f32>,
+    #[serde(default)]
+    dbm_cont: bool,
+    #[serde(default)]
+    dbm_ant: bool,
+    #[serde(default)]
+    dbm_type: bool,
 }
 
 pub async fn handle_packet(state: Arc<AppState>, source: ClientId, raw: Vec<u8>) {
@@ -168,8 +178,9 @@ pub async fn handle_packet(state: Arc<AppState>, source: ClientId, raw: Vec<u8>)
         BrewMessage::Service(svc) if svc.service_type == protocol::SERVICE_RSSI => {
             match serde_json::from_str::<RssiReport>(&svc.json_data) {
                 Ok(r) => {
-                    state.telemetry.write().await.record_brew_rssi(r.issi, r.rssi_dbfs, source.to_string());
-                    state.monitor.note_rssi(r.issi, r.rssi_dbfs).await;
+                    let dbm = crate::rx_level::Dbm::of(r.rssi_dbm, r.dbm_cont, r.dbm_ant, r.dbm_type);
+                    state.telemetry.write().await.record_brew_level(r.issi, r.rssi_dbfs, dbm, source.to_string());
+                    state.monitor.note_level(r.issi, r.rssi_dbfs, dbm).await;
                 }
                 Err(e) => warn!(%source, error = %e, json = %svc.json_data, "malformed RSSI service message"),
             }

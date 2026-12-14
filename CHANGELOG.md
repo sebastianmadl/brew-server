@@ -2,6 +2,25 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.6 (levels in dBm) changes:
+
+- **Levels in dBm with the S value.** A station that has a measuring table
+  for a cell (Bost FlowStation 0.8.7 or newer, RF page, card *RX alignment
+  (dBm)*) reports the uplink level of a radio in dBm next to dBFS. The server
+  shows and keeps it: **Radios** (for example `-85.0 dBm / S9 + 8 dB`, the
+  dBFS value and the reference point in the tooltip), the **call log** (the
+  mean of the call, stored with the record as `rssi_dbm`) and the popup on
+  the map. The S value is the one above 30 MHz (IARU Region 1: S9 = -93 dBm,
+  6 dB per S unit). A value outside the range the table was measured over,
+  or from a table of the device type, is marked with `≈`.
+- **dBFS stays.** New Brew extension `rssi-dbm` in `X-Brew-Extensions`: only
+  a station that sees it adds `rssi_dbm` to `SERVICE_RSSI`
+  (docs/Brew-Extensions.md, 12i). Every other station, a station without a
+  table and a station whose receive settings changed since the table was
+  measured report dBFS only, and everything shows dBFS for them as before.
+  Nothing in dBm is estimated on the server.
+- Built and in use since 3 December 2026, merged now.
+
 Version 2.0.5 (software update) changes:
 
 - **Update with one command: `sudo ./update.sh`.** The script finds the

@@ -40,6 +40,7 @@ mod protocol;
 mod roaming_log;
 mod routing_api;
 mod router;
+mod rx_level;
 mod self_update;
 mod server_notice;
 mod server;

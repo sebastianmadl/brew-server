@@ -699,7 +699,7 @@ function drawRadios(){{
     else{{markers[key]=L.marker(ll,{{icon,zIndexOffset:z}}).addTo(map).bindPopup(html,popOpt()).on('click',()=>showTrack(issi));}}}};
   d.radios.forEach(r=>{{
     const f=r.fix,st=r.dock&&btsMarkers[r.dock];
-    const html=`${{r.emergency?'<div class=emg-pop>&#128680; EMERGENCY</div>':''}}<b>ISSI ${{r.issi}}${{nm(r.issi)}}</b>${{r.terminal?' (Terminal)':''}}${{r.vassi?'<br>As visitor: VASSI '+r.vassi:''}}${{r.online?'':'<br><span style="color:#a55">Offline (not registered)</span>'}}${{st?'<br>On station: '+esc(st._name||r.dock):''}}${{r.status?'<br>Status: <b>'+esc(r.status.name||('0x'+r.status.value.toString(16).toUpperCase().padStart(4,'0')))+'</b> <span style="color:#555">('+ago(r.status.at_ms)+' ago)</span>':''}}${{r.rssi?`<br>RSSI ${{r.rssi.dbfs.toFixed(1)}} dBFS <span style="color:#555">(${{ago(r.rssi.at_ms)}} ago, uplink at the station)</span>`:''}}${{grpLbl(r)}}${{f?`${{(r.groups||[]).length?'':'<br>'}}Position ${{f.lat.toFixed(5)}}, ${{f.lon.toFixed(5)}} (${{ago(f.at_ms)}} ago)<br>${{new Date(f.at_ms).toLocaleString()}}<br><span style="color:#555">${{esc(f.source_text||'')}}</span>`:((r.groups||[]).length?'':'<br>')+'No position'}}${{r.points>1?`<br><span style="color:#555">${{r.points}} positions, click shows the track</span>`:''}}`;
+    const html=`${{r.emergency?'<div class=emg-pop>&#128680; EMERGENCY</div>':''}}<b>ISSI ${{r.issi}}${{nm(r.issi)}}</b>${{r.terminal?' (Terminal)':''}}${{r.vassi?'<br>As visitor: VASSI '+r.vassi:''}}${{r.online?'':'<br><span style="color:#a55">Offline (not registered)</span>'}}${{st?'<br>On station: '+esc(st._name||r.dock):''}}${{r.status?'<br>Status: <b>'+esc(r.status.name||('0x'+r.status.value.toString(16).toUpperCase().padStart(4,'0')))+'</b> <span style="color:#555">('+ago(r.status.at_ms)+' ago)</span>':''}}${{r.rssi?`<br>RSSI ${{r.rssi.dbm_text?esc(r.rssi.dbm_text)+' ('+r.rssi.dbfs.toFixed(1)+' dBFS)':r.rssi.dbfs.toFixed(1)+' dBFS'}} <span style="color:#555">(${{ago(r.rssi.at_ms)}} ago, uplink at the station)</span>`:''}}${{grpLbl(r)}}${{f?`${{(r.groups||[]).length?'':'<br>'}}Position ${{f.lat.toFixed(5)}}, ${{f.lon.toFixed(5)}} (${{ago(f.at_ms)}} ago)<br>${{new Date(f.at_ms).toLocaleString()}}<br><span style="color:#555">${{esc(f.source_text||'')}}</span>`:((r.groups||[]).length?'':'<br>')+'No position'}}${{r.points>1?`<br><span style="color:#555">${{r.points}} positions, click shows the track</span>`:''}}`;
     const z=r.emergency?10000:sel===r.issi?900:0;
     if(r.docked&&st){{(docked[r.dock]=docked[r.dock]||[]).push([r,html,z]);}}
     else if(f){{put('r'+r.issi,[f.lat,f.lon],msMarkerIcon(r,44,0,0,fresh>0&&now-f.at_ms>fresh/2),z,html,r.issi);}}
@@ -2551,6 +2551,15 @@ mod tests {
         packet(protocol::build_service(protocol::SERVICE_RSSI, r#"{"issi":9,"rssi_dbfs":-55.0}"#), bs2).await;
         let r = ms_rssi_readings(&state).await;
         assert_eq!(r.get(&9).map(|x| x.dbfs), Some(-55.0));
+        // Extension rssi-dbm: the station also says what the level is in dBm, and stops when its table no longer applies.
+        packet(protocol::build_service(protocol::SERVICE_RSSI, r#"{"issi":9,"rssi_dbfs":-50.0,"rssi_dbm":-31.0,"dbm_ant":true}"#), bs2).await;
+        let Json(conn) = connections_snapshot(State(state.clone())).await;
+        let nine = conn["mobile_stations"].as_array().unwrap().iter().find(|m| m["issi"] == 9).unwrap()["rssi"].clone();
+        assert_eq!((nine["dbfs"].as_f64(), nine["dbm"]["dbm"].as_f64(), nine["dbm"]["ant"].as_bool()), (Some(-50.0), Some(-31.0), Some(true)));
+        assert_eq!(nine["dbm_text"], "-31.0 dBm / S9 + 62 dB");
+        packet(protocol::build_service(protocol::SERVICE_RSSI, r#"{"issi":9,"rssi_dbfs":-51.0}"#), bs2).await;
+        let r = ms_rssi_readings(&state).await;
+        assert_eq!(r.get(&9).map(|x| (x.dbfs, x.dbm)), Some((-51.0, None)), "dBFS only again");
         assert!(crate::dashboard_ui::page().await.0.contains("rssiCell(m.rssi)"), "Radios page has the RSSI column");
         assert!(MAP_HTML.contains("r.rssi?"), "map popup shows the RSSI");
     }
