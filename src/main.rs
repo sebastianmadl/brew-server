@@ -7,6 +7,7 @@ mod call_restore;
 mod carriers;
 mod dash_users;
 mod config;
+mod coverage;
 mod control;
 mod accounts;
 mod dashboard;
@@ -114,6 +115,7 @@ async fn services(
     tokio::spawn(callsign_db::run(state.clone()));
     tokio::spawn(emergency::run(state.clone()));
     tokio::spawn(map_track::run(state.clone()));
+    tokio::spawn(coverage::run(state.clone()));
     tokio::spawn(parrot::run(state.clone()));
     tokio::spawn(dgna_registry::run(state.clone()));
     tokio::spawn(server_notice::run(state.clone()));

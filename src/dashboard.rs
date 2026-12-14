@@ -112,6 +112,7 @@ fn app(state: Arc<AppState>) -> Router {
         .route("/api/issi-groups/set", axum::routing::post(crate::group_access::set_issi_group))
         .route("/api/talkgroups/set", axum::routing::post(crate::group_access::set_talkgroups))
         .route("/api/history/clear", axum::routing::post(history_clear))
+        .route("/api/coverage/clear", axum::routing::post(crate::coverage::api_clear))
         .route("/api/callsign-db/set", axum::routing::post(crate::callsign_db::set))
         .route("/api/callsign-db/update", axum::routing::post(crate::callsign_db::update_now))
         .route("/api/accounts/auth", axum::routing::put(crate::accounts::set_auth))
@@ -174,6 +175,7 @@ fn app(state: Arc<AppState>) -> Router {
         .route("/api/connections", get(connections_snapshot))
         .route("/api/positions", get(positions_snapshot))
         .route("/api/map", get(crate::map_track::api_snapshot))
+        .route("/api/coverage", get(crate::coverage::api_get))
         .route("/api/map/track", get(crate::map_track::api_track))
         .route("/api/map/settings", axum::routing::post(crate::map_track::api_settings))
         .route("/api/parrot", get(crate::parrot::api_get))
@@ -370,7 +372,7 @@ fn need(path: &str) -> Need {
         "/api/update" => &["server_update"],
         "/api/rssi" | "/api/ms-cells" => &["overview", "stations", "radios", "roaming", "map"],
         "/api/registrations" | "/registrations" => &["radios"],
-        "/api/positions" | "/api/bts-locations" | "/api/map" | "/api/map/track" | "/map" => &["map", "stations", "overview"],
+        "/api/positions" | "/api/bts-locations" | "/api/map" | "/api/map/track" | "/api/coverage" | "/map" => &["map", "stations", "overview"],
         "/api/group-access" | "/api/issi-groups" => &["routing", "issis", "radios"],
         "/api/accounts" => &["accounts"],
         "/sip" | "/api/sip" => &["sip"],
@@ -746,7 +748,7 @@ async function load(){{
   }}catch(e){{}}
 }}
 load();setInterval(load,3000);
-</script></body></html>"#, style = STYLE, ver = VERSION, name = server_name(), markers = crate::map_track::MARKERS_JS));
+</script>{cov}</body></html>"#, style = STYLE, ver = VERSION, name = server_name(), cov = crate::coverage::MAP_JS, markers = crate::map_track::MARKERS_JS));
 
 /// SIP live panel: registrations, trunks and active calls, polled from
 /// /api/sip every 2s. Renders a clear "disabled" notice when SIP is off.
@@ -1274,7 +1276,7 @@ pub async fn brew_rssi_snapshot(State(state): State<Arc<AppState>>) -> Json<Vec<
 
 /// The cell a registered subscriber is on, as its station reported it
 /// (`SERVICE_MS_CELL`): `{"name":"<login>/<cell>","cell":N,"carrier":N}`.
-fn ms_cell_json(inner: &crate::state::Inner, issi: u32, client: crate::state::ClientId) -> Option<serde_json::Value> {
+pub(crate) fn ms_cell_json(inner: &crate::state::Inner, issi: u32, client: crate::state::ClientId) -> Option<serde_json::Value> {
     let station_of = |c: crate::state::ClientId| crate::carriers::station_name(c, inner.clients.get(&c).and_then(|x| x.username.as_deref()));
     let station = station_of(client);
     // The cell this connection reported; else the one another connection of the same
@@ -2732,8 +2734,12 @@ mod tests {
         assert!(h.contains("Back to dashboard"), "back link present");
         // OSM tile template must survive the format! escaping as literal braces
         assert!(h.contains("{s}.tile.openstreetmap.org/{z}/{x}/{y}"), "tile template intact");
-        let script = h.rsplit("<script>").next().unwrap().split("</script>").next().unwrap();
-        std::fs::write("/tmp/map_page.js", script).unwrap();
+        // The map script, then the coverage layer (`coverage::MAP_JS`).
+        let scripts: Vec<&str> = h.split("<script>").skip(1).map(|s| s.split("</script>").next().unwrap()).collect();
+        let n = scripts.len() - 1;
+        assert!(n >= 1 && scripts[n].contains("/api/coverage?z=") && scripts[n].contains("/api/coverage/clear"), "coverage layer polls its api");
+        std::fs::write("/tmp/map_page.js", scripts[n - 1]).unwrap();
+        std::fs::write("/tmp/map_page_coverage.js", scripts[n]).unwrap();
     }
 
     #[test]
@@ -3356,6 +3362,8 @@ mod tests {
         assert_eq!(need("/api/network-names"), Need::Any, "network names show without a login");
         assert_eq!(need("/api/networks"), Need::Admin, "hosts and logins stay for admins");
         assert_eq!(need("/api/fleet"), Need::Pages(&["fleet"]));
+        assert_eq!(need("/api/coverage"), need("/api/map"), "the coverage layer: who sees the map");
+        assert_eq!(need("/api/coverage/clear"), Need::Admin);
         assert_eq!(need("/api/fleet/remove"), Need::Pages(&["fleet_manage"]));
         assert_eq!(need("/api/fleet/ping"), Need::Pages(&["fleet_manage"]));
         for p in ["/api/fleet/check", "/api/fleet/update", "/api/fleet/update/cancel", "/api/fleet/maintenance", "/api/fleet/restart", "/api/fleet/rf", "/api/fleet/pluto"] {

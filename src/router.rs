@@ -181,6 +181,7 @@ pub async fn handle_packet(state: Arc<AppState>, source: ClientId, raw: Vec<u8>)
                     let dbm = crate::rx_level::Dbm::of(r.rssi_dbm, r.dbm_cont, r.dbm_ant, r.dbm_type);
                     state.telemetry.write().await.record_brew_level(r.issi, r.rssi_dbfs, dbm, source.to_string());
                     state.monitor.note_level(r.issi, r.rssi_dbfs, dbm).await;
+                    crate::coverage::on_level(&state, source, r.issi, r.rssi_dbfs, dbm.map(|d| d.dbm), crate::telemetry::now_ms()).await;
                 }
                 Err(e) => warn!(%source, error = %e, json = %svc.json_data, "malformed RSSI service message"),
             }
@@ -489,6 +490,7 @@ async fn handle_sds_header(state: &Arc<AppState>, source: ClientId, id: uuid::Uu
         advertise_if_local(state, source, source_issi, lat, lon, now).await;
         crate::aprs::report_position(state, source_issi, lat, lon);
         crate::map_track::record_local(state, source_issi, lat, lon, now).await;
+        crate::coverage::on_position(state, source_issi, lat, lon, now).await;
         info!(uuid=%id, source_issi, lat, lon, "decoded MS position from SDS header");
     }
     let mut inner = state.inner.write().await;
@@ -731,6 +733,7 @@ async fn handle_sds_transfer(state: &Arc<AppState>, source: ClientId, id: uuid::
         advertise_if_local(state, source, source_issi, lat, lon, now).await;
         crate::aprs::report_position(state, source_issi, lat, lon);
         crate::map_track::record_local(state, source_issi, lat, lon, now).await;
+        crate::coverage::on_position(state, source_issi, lat, lon, now).await;
         info!(uuid=%id, source_issi, lat, lon, "decoded MS position from SDS");
     }
 }

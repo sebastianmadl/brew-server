@@ -2697,6 +2697,7 @@ function editAcc(i){
    ${sw('ac-c',x.control,'Control','Commands to the station: DGNA, kick, restart')}
    <div class="mut" style="font-size:12px">Applies to the next connection at once, no restart.</div>
    ${kindSeg(x.username)}
+   ${sw('ac-mob',!!x.mobile,'Mobile station','A station that moves. Its radios are not recorded for the coverage layer of the map; every other station is.')}
    <div class="msg" id="sheet-msg" style="padding:0"></div></div>
    <div class="acts">${i>=0?`<button class="btn danger" style="margin-right:auto" onclick="closeSheet();delAcc(${i})">${ic('trash')}Delete</button>`:''}<button class="btn" onclick="closeSheet()">Cancel</button><button class="btn pri" onclick="saveAcc(${i})">Save</button></div>`;
   $('scrim').classList.add('on');setTimeout(()=>(i>=0?$('ac-pw'):$('ac-user')).focus(),30);
@@ -2736,7 +2737,7 @@ async function saveAcc(i){
   const m=$('sheet-msg');
   const pos=$('ac-pos').value.trim();let lat=null,lon=null;
   if(pos){const n=pos.split(/[\s,;]+/).filter(Boolean).map(Number);if(n.length!==2||n.some(v=>!isFinite(v))){m.className='msg err';m.textContent='Position: two numbers, latitude and longitude, e.g. 48.2082, 16.3738.';return;}[lat,lon]=n;}
-  const body={username:$('ac-user').value.trim(),password:$('ac-pw').value,brew:on('ac-b'),telemetry:on('ac-t'),control:on('ac-c'),info:$('ac-info').value.trim(),lat,lon,icon:$('ac-icon').value};m.className='msg mut';m.textContent='Saving…';
+  const body={username:$('ac-user').value.trim(),password:$('ac-pw').value,brew:on('ac-b'),telemetry:on('ac-t'),control:on('ac-c'),info:$('ac-info').value.trim(),lat,lon,icon:$('ac-icon').value,mobile:on('ac-mob')};m.className='msg mut';m.textContent='Saving…';
   // The type (Auto / Terminal / Bridge) is a dashboard setting of the number ([issi_kinds]), saved after the login.
   const kind=kindPicked(),kindChanged=!!kind&&kind!==(kindOver(body.username)||'auto');
   if(kindChanged&&!/^\d{1,12}$/.test(body.username)){m.className='msg err';m.textContent='Type: only for a numeric login (up to 12 digits). Leave it on Auto.';return;}
@@ -4004,7 +4005,7 @@ mod tests {
         let edit = &PAGE_HTML[PAGE_HTML.find("function editAcc(").expect("editAcc")..];
         let edit = &edit[..edit.find("\n}\n").expect("end")];
         assert!(edit.contains("id=\"ac-icon\"") && edit.contains("['tbs','Tower (TBS)']") && edit.contains("['terminal','Terminal']"));
-        assert!(PAGE_HTML.contains("lat,lon,icon:$('ac-icon').value}"), "saved with the login");
+        assert!(PAGE_HTML.contains("lat,lon,icon:$('ac-icon').value,mobile:on('ac-mob')}"), "saved with the login");
         assert!(PAGE_HTML.contains("function mapSettingsCard(") && PAGE_HTML.contains("/api/map/settings"));
         assert!(PAGE_HTML.contains("function parrotCard(") && PAGE_HTML.contains("/api/parrot/set") && PAGE_HTML.contains("Separate GSSI"));
         assert!(PAGE_HTML.contains(r#"id="par-tail""#) && PAGE_HTML.contains("tail_ms:Number(v('par-tail'))"), "the tail is set on the card");
