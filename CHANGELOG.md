@@ -2,6 +2,11 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.8 (Pluto SDR restart removed from this edition) changes:
+
+- **Removed: Restart Pluto SDR** in Fleet Control's power options. Stations
+  that still offer it are not asked for it any more.
+
 Version 2.0.7 (live update skips stations that are up to date) changes:
 
 - **Fleet Control, live update with nothing ticked** no longer rebuilds a
