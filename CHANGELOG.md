@@ -2,6 +2,16 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.9 (pool call rows, RSSI in dBm) changes:
+
+- **Calls, pool calls:** when the same radio talked again within 3 s, the
+  next over was put into the same row and its groups were listed twice or
+  three times (*4 · 3 · 1 · 4 · 3 · 1*). Every over is its own row again,
+  each group once.
+- **Radios, RSSI in dBm:** a station on Brew *and* telemetry showed the level
+  in dBm and in dBFS by turns, because the telemetry report (dBFS only)
+  replaced the Brew report with dBm. The dBm reading now stays shown.
+
 Version 2.0.8 (Pluto SDR restart removed from this edition) changes:
 
 - **Removed: Restart Pluto SDR** in Fleet Control's power options. Stations

@@ -883,6 +883,7 @@ const poolsOfGroup=c=>D.pools.filter(p=>inPool(p,c));
 // Recent calls: the legs of one pool call (same talker, groups of one pool, started within 3 s)
 // become one row naming the pool, so a bridge does not fill the log with a row per group. A bridge
 // whose pool is unknown here (same talker, same GSSI on another network) is joined too.
+// Each group is in a row once: quick overs of the same talker (under 3 s apart) stay separate rows.
 function mergePoolLegs(list){
   const out=[],used=new Set(),low=g=>g%16777216;
   list.forEach((c,i)=>{
@@ -895,6 +896,8 @@ function mergePoolLegs(list){
     for(let grew=true;grew;){grew=false;
       for(let j=i+1;j<list.length&&j<=i+50;j++){const o=list[j];
         if(used.has(j)||o.kind!=='group'||o.source!==c.source||Math.abs(o.started_at_ms-c.started_at_ms)>3000)continue;
+        // A group already in this row belongs to the talker's next or previous over, not to this one.
+        if(legs.some(x=>x.destination===o.destination))continue;
         if(cand.length?!cand.some(p=>inPool(p,o)):(o.destination===c.destination||low(o.destination)!==low(c.destination)))continue;
         legs.push(o);used.add(j);grew=true;
         for(const q of poolsOfGroup(o))if(!cand.includes(q))cand.push(q);}}
@@ -4054,7 +4057,7 @@ mod tests {
         assert!(pg[..pg.find("\n}").unwrap_or(pg.len()).max(400).min(pg.len())].contains("(c.to_networks||[])[0]||c.from_network"), "works logged out");
         let f = &PAGE_HTML[PAGE_HTML.find("function mergePoolLegs(list){").expect("mergePoolLegs")..start];
         // A group in several pools: the pools holding at least two of the call's groups name it.
-        for needle in ["o.source!==c.source", "3000", "!cand.some(p=>inPool(p,o))", "low(o.destination)!==low(c.destination)", "legs.filter(x=>inPool(p,x)).length>=2"] {
+        for needle in ["o.source!==c.source", "3000", "!cand.some(p=>inPool(p,o))", "low(o.destination)!==low(c.destination)", "legs.filter(x=>inPool(p,x)).length>=2", "legs.some(x=>x.destination===o.destination)"] {
             assert!(f.contains(needle), "{needle}");
         }
     }
