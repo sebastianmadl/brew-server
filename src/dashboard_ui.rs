@@ -1010,6 +1010,18 @@ const PID_KIND={2:'text',9:'text',130:'text',137:'text',3:'pos',10:'pos',131:'po
 function sdsKind(p){if(p==null)return null;return PID_KIND[p]||((p>=64&&p<=126)||(p>=192&&p<=254)?'app':'other');}
 function sdsChip(p){const k=sdsKind(p);if(!k)return '';const d=SDS_KINDS.find(x=>x[0]===k);const n=PID_NAMES[p]||(k==='app'?'User application':'Reserved');
   return `<span class="chip ${d[2]}" title="Protocol identifier ${p} (0x${p.toString(16).toUpperCase().padStart(2,'0')}): ${n}">${d[1]}</span>`;}
+// Delivery reports of the transport layer (SDS-REPORT / SDS-ACK, tl_report) are not messages: they
+// are left out, and the message they report on (other direction, same message reference) shows their
+// delivery status (ETSI TS 100 392-2 table 29.16) in the Reports column. The list is newest first.
+const TL_STATUS={0:'received',1:'receipt report acknowledged',2:'read',3:'read report acknowledged',4:'forwarded to an external network',5:'sent to group, no acknowledgements',6:'part received'};
+const tlTxt=v=>TL_STATUS[v]||(v<32?'delivered':v<64?'stored, still trying':'failed')+` (status ${v})`;
+function sdsReal(list){
+  const out=list.map(s=>s.tl_report==null?{...s,tl:[]}:s);
+  list.forEach((r,i)=>{if(r.tl_report==null||r.tl_mr==null)return;
+    for(let j=i+1;j<out.length;j++){const o=out[j];
+      if(o.tl_report==null&&o.tl_mr===r.tl_mr&&o.source===r.destination&&o.destination===r.source&&o.protocol_id===r.protocol_id){o.tl.push(r.tl_report);break;}}});
+  return out.filter(s=>s.tl_report==null);}
+const tlChips=s=>[...new Set(s.tl||[])].map(v=>`<span class="chip ${v===0||v===2||v===6?'a':v<32?'i':'w'}" title="Delivery report of the destination radio (SDS-TL), status ${v}">${esc(tlTxt(v))}</span>`).join(' ');
 // Filter by kind (only kinds present in the list are offered).
 function kindSel(key,pids){const have=new Set(pids.map(sdsKind).filter(Boolean));const v=UI.filter[key]||'all';
   return `<label class="mut" style="font-size:12.5px;display:flex;gap:6px;align-items:center">Kind <select class="f" aria-label="Kind of SDS" onchange="UI.filter['${key}']=this.value;render(true)"><option value="all">All</option>${SDS_KINDS.filter(([k])=>have.has(k)||v===k).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('')}</select></label>`;}
@@ -1048,7 +1060,7 @@ R.overview=()=>{
   const roamToday=roam.filter(r=>isToday(r.at_ms));
   const radios=c?c.mobile_stations.length:0;
   const grpCalls=calls.filter(x=>x.kind==='group').length;
-  const sdsToday=st.recent_sds.filter(s=>isToday(s.at_ms)).length;
+  const sdsToday=sdsReal(st.recent_sds).filter(s=>isToday(s.at_ms)).length;
   const recent=mergePoolLegs(st.recent_calls).slice(0,5);
   const ms=c?[...c.mobile_stations].sort((a,b)=>a.issi-b.issi):[];
   return `<div class="tiles">
@@ -1077,7 +1089,7 @@ R.overview=()=>{
    <div class="card"><div class="ch"><h2>Recent cell changes</h2><span class="sp"></span><a data-go="roaming" href="#roaming">Roaming log ›</a></div>
     ${roam.length?roam.slice(0,5).map(r=>`<div class="ev"><time>${tm(r.at_ms)}</time><b class="m">${issiTxt(r.issi)}</b>${place(r.from)}<span class="arrow">→</span>${place(r.to)}<span class="ml">${howOf(r)}</span></div>`).join(''):'<div class="empty">No cell changes yet</div>'}</div>
    <div class="card"><div class="ch"><h2>Recent SDS</h2><span class="sp"></span><a data-go="sds" href="#sds">All SDS ›</a></div>
-    ${st.recent_sds.length?st.recent_sds.slice(0,5).map(s=>`<div class="ev"><time>${tm(s.at_ms)}</time><b class="m">${issiShort(s.source)}</b><span class="arrow">→</span><b class="m">${issiShort(s.destination)}</b>${sdsChip(s.protocol_id)?' '+sdsChip(s.protocol_id):''}${netChips(s)?' '+netChips(s):''}<span class="ml mut">${s.reports?s.reports+' report'+(s.reports===1?'':'s'):''}</span></div>`).join(''):'<div class="empty">No SDS yet</div>'}</div>
+    ${sdsReal(st.recent_sds).length?sdsReal(st.recent_sds).slice(0,5).map(s=>`<div class="ev"><time>${tm(s.at_ms)}</time><b class="m">${issiShort(s.source)}</b><span class="arrow">→</span><b class="m">${issiShort(s.destination)}</b>${sdsChip(s.protocol_id)?' '+sdsChip(s.protocol_id):''}${netChips(s)?' '+netChips(s):''}<span class="ml mut">${tlChips(s)||(s.reports?s.reports+' report'+(s.reports===1?'':'s'):'')}</span></div>`).join(''):'<div class="empty">No SDS yet</div>'}</div>
   </div>`;
 };
 const RESEL={undeclared:['i','undeclared'],unannounced:['w','unannounced'],announced_type_1:['a','announced · type 1'],announced_type_2:['a','announced · type 2'],announced_type_3:['a','announced · type 3']};
@@ -1107,10 +1119,10 @@ R.calls=()=>{
 // SDS: the network's SDS and, with the Telemetry SDS right, the SDS the stations report over their
 // telemetry link, side by side on wide screens. Each list scrolls; ⤢ shows it on the whole screen.
 function sdsNetList(){const st=D.status,q=UI.filter.sds||'';
-  return st.recent_sds.filter(s=>kindOk('sdsk',s.protocol_id)&&match(q,s.source,s.destination,nameOf(s.source),nameOf(s.destination),s.from_network,(s.to_networks||[]).join(' ')));}
+  return sdsReal(st.recent_sds).filter(s=>kindOk('sdsk',s.protocol_id)&&match(q,s.source,s.destination,nameOf(s.source),nameOf(s.destination),s.from_network,(s.to_networks||[]).join(' ')));}
 function sdsNetTable(list){const nc=hasNet(list);
   return `<table><thead><tr><th>Time</th><th>Kind</th><th>From</th><th>To</th>${nc?'<th>Network</th>':''}<th>Reports</th></tr></thead><tbody>
-  ${list.map(s=>`<tr><td class="m">${tmd(s.received_ms||s.at_ms)}${s.received_ms?` <span class="chip i" title="Sent while the server could not be reached. The station received it at ${tmd(s.received_ms)} and passed it on at ${tmd(s.at_ms)}.">late</span>`:''}</td><td>${sdsChip(s.protocol_id)||'<span class="mut">—</span>'}</td><td>${issiCell(s.source)}</td><td>${issiCell(s.destination)}</td>${nc?`<td>${netChips(s)}</td>`:''}<td class="num">${s.reports}</td></tr>`).join('')||`<tr><td colspan="${nc?6:5}" class="mut">No SDS yet</td></tr>`}</tbody></table>`;}
+  ${list.map(s=>`<tr><td class="m">${tmd(s.received_ms||s.at_ms)}${s.received_ms?` <span class="chip i" title="Sent while the server could not be reached. The station received it at ${tmd(s.received_ms)} and passed it on at ${tmd(s.at_ms)}.">late</span>`:''}</td><td>${sdsChip(s.protocol_id)||'<span class="mut">—</span>'}</td><td>${issiCell(s.source)}</td><td>${issiCell(s.destination)}</td>${nc?`<td>${netChips(s)}</td>`:''}<td class="num">${s.reports}${s.tl.length?' '+tlChips(s):''}</td></tr>`).join('')||`<tr><td colspan="${nc?6:5}" class="mut">No SDS yet</td></tr>`}</tbody></table>`;}
 const sdsTeleOn=()=>can('tsds')&&Array.isArray(D.tele);
 function sdsTeleAll(){return D.tele.flatMap(s=>(s.recent_sds_out||[]).map(x=>({...x,bts:s.id}))).sort((a,b)=>b.at_ms-a.at_ms).slice(0,100);}
 function sdsTeleList(){const q=UI.filter.sds||'';
@@ -1125,7 +1137,7 @@ R.sds=()=>{
   const st=D.status;if(!st)return '<div class="empty">Loading…</div>';
   const list=sdsNetList(),tele=sdsTeleOn(),tl=tele?sdsTeleList():[];
   if(UI.sdsFull)setTimeout(sdsFullFill,0);
-  return `<div class="bar">${searchBox('sds','ISSI, name, text…')}${kindSel('sdsk',st.recent_sds.map(s=>s.protocol_id))}<span class="sp"></span>${showSel('sds')}<span class="mut" style="font-size:12.5px">${st.total_sds} SDS in total</span>${D.who.admin?`<button class="btn danger" onclick="clearHistory('sds')">${ic('trash')}Clear all SDS</button>`:''}</div>
+  return `<div class="bar">${searchBox('sds','ISSI, name, text…')}${kindSel('sdsk',sdsReal(st.recent_sds).map(s=>s.protocol_id))}<span class="sp"></span>${showSel('sds')}<span class="mut" style="font-size:12.5px">${st.total_sds} SDS in total</span>${D.who.admin?`<button class="btn danger" onclick="clearHistory('sds')">${ic('trash')}Clear all SDS</button>`:''}</div>
   ${msgDiv('sds-msg','padding:0 4px')}
   <div class="sdsgrid${tele?' two':''}">
   <div class="card"><div class="ch"><h2>Recent SDS</h2><span class="cnt">${list.length}</span><span class="sp"></span><span class="mut" style="font-size:12px">${keptNote(st,'sds')}</span>${fullBtn('net')}</div><div class="tw sdsl">${sdsNetTable(list)}</div></div>
@@ -4042,6 +4054,21 @@ mod tests {
         assert!(PAGE_HTML.contains("id=\"le-name\""), "a link has a name field");
         assert!(PAGE_HTML.contains("linked:!!p.linked"), "the flag survives every save of the pool list");
         assert!(PAGE_HTML.contains("if(p.linked)return '';"), "links are not listed again as pools");
+    }
+
+    /// A delivery report (SDS-REPORT / SDS-ACK) is no row of its own: the message it reports on
+    /// shows its status, everywhere the network's SDS are listed.
+    #[test]
+    fn sds_lists_fold_delivery_reports_into_the_message() {
+        let f = &PAGE_HTML[PAGE_HTML.find("function sdsReal(list){").expect("sdsReal")..];
+        let f = &f[..f.find("\n}").map(|i| i + 2).unwrap_or(f.len()).max(f.find("return out.filter").unwrap_or(0))];
+        for needle in ["o.tl_mr===r.tl_mr", "o.source===r.destination", "o.destination===r.source", "out.filter(s=>s.tl_report==null)"] {
+            assert!(f.contains(needle), "{needle}");
+        }
+        for needle in ["return sdsReal(st.recent_sds).filter(", "sdsReal(st.recent_sds).slice(0,5)", "const sdsToday=sdsReal(st.recent_sds)", "kindSel('sdsk',sdsReal(st.recent_sds)", "tlChips(s)"] {
+            assert!(PAGE_HTML.contains(needle), "{needle}");
+        }
+        assert!(!PAGE_HTML.contains("st.recent_sds.slice(0,5)"), "no unfiltered list left");
     }
 
     /// Recent calls show one row per pool call, naming the pool, instead of a row per group.
