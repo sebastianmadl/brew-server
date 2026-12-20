@@ -2,7 +2,7 @@
 
 All notable changes to brew-server, newest first.
 
-Version 2.0.9 (pool call rows, RSSI in dBm, SDS delivery reports, TBS marker) changes:
+Version 2.0.9 (pool call rows, RSSI in dBm, SDS delivery reports, TBS marker, update progress) changes:
 
 - **Calls, pool calls:** when the same radio talked again within 3 s, the
   next over was put into the same row and its groups were listed twice or
@@ -18,6 +18,10 @@ Version 2.0.9 (pool call rows, RSSI in dBm, SDS delivery reports, TBS marker) ch
 - **Map, TBS marker:** a TBS online is dark blue next to the Basestation's
   blue instead of slate grey, so it is no longer taken for an offline
   marker (offline stays light grey with a dashed ring).
+- **Server settings, software update:** while the server updates, the card
+  shows the step it is at and a bar in % (the build counted by the crates
+  compiled so far). While a run goes, its log follows the newest line as
+  long as it is scrolled to the bottom; afterwards it stays where it is read.
 
 Version 2.0.8 (Pluto SDR restart removed from this edition) changes:
 
