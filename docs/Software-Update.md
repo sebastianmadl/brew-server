@@ -83,8 +83,8 @@ After that:
   While an update runs, the card shows the step it is at (fetching, backing
   up, building, restarting, checking) and a bar in %: the server reads it
   from the helper's log, the build part by the crates compiled so far against
-  the packages in `Cargo.lock` (a guess, it stops at 99 % until the run has
-  ended). While a run goes, the log follows its newest line as long as it is
+  the packages in `Cargo.lock` (a guess, at most 97 % while it compiles,
+  100 % once the build is done; restart and check run at 100 %). While a run goes, the log follows its newest line as long as it is
   scrolled to the bottom; afterwards it stays where you read it.
 - **Banner in the menu**: "Update available" with the two versions, as soon
   as the host found a newer version. A click opens the card. While an update

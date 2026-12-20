@@ -964,9 +964,11 @@ function render(force){
   const html=fn();
   if(force||html!==lastSig){
     // Inner scrollers (change log, wide tables) keep their position across a re-render.
-    const c=$('content'),pos=[...c.querySelectorAll('.tw')].map(e=>[e.scrollTop,e.scrollLeft]);
+    // The update log (Server settings) is kept as it is while its text is the same, else keeps its position.
+    const c=$('content'),pos=[...c.querySelectorAll('.tw')].map(e=>[e.scrollTop,e.scrollLeft]),ulog=$('upd-log'),uy=ulog?ulog.scrollTop:0;
     c.innerHTML=html;lastSig=html;
     c.querySelectorAll('.tw').forEach((e,i)=>{const q=pos[i];if(q&&(q[0]||q[1])){e.scrollTop=q[0];e.scrollLeft=q[1];}});
+    const ulog2=$('upd-log');if(ulog&&ulog2){if(ulog.textContent===ulog2.textContent)ulog2.replaceWith(ulog);$('upd-log').scrollTop=uy;}
     if(p==='settings')foldSettings(c);}
 }
 // Server settings: every card folds to its title bar. Closed by default; what was opened stays
@@ -3578,9 +3580,12 @@ function updDraw(){
   // goes it follows the newest line as long as it is scrolled to the bottom; otherwise (and after the run, to
   // read it from the start) it keeps its scroll position.
   const lg0=$('upd-log'),top=lg0?lg0.scrollTop:0,end=updBusy()&&(!lg0||lg0.scrollHeight-lg0.scrollTop-lg0.clientHeight<24);
-  const c=$('upd-card');if(c&&UI.page==='settings'&&!c.contains(document.activeElement)){const shut=c.classList.contains('shut');c.innerHTML=updCardBody(true);if(c.classList.contains('sfold')){const ch=c.querySelector(':scope>.ch:first-child');if(ch){ch.tabIndex=0;ch.setAttribute('role','button');ch.setAttribute('aria-expanded',String(!shut));}}}
-  const s=$('upd-sheet');if(s)s.innerHTML=updCardBody(false);
-  const lg1=$('upd-log');if(lg1)lg1.scrollTop=end?lg1.scrollHeight:top;
+  // Only when something on it changed, and the log element itself only when its text did: a rebuild
+  // in the middle of a swipe would stop the log from scrolling (iOS).
+  const keep=(box,html)=>{if(box._h===html)return false;const old=$('upd-log');box.innerHTML=html;box._h=html;const nu=$('upd-log');if(old&&nu&&old.textContent===nu.textContent)nu.replaceWith(old);return true;};
+  const c=$('upd-card');if(c&&UI.page==='settings'&&!c.contains(document.activeElement)&&keep(c,updCardBody(true))){const shut=c.classList.contains('shut');if(c.classList.contains('sfold')){const ch=c.querySelector(':scope>.ch:first-child');if(ch){ch.tabIndex=0;ch.setAttribute('role','button');ch.setAttribute('aria-expanded',String(!shut));}}}
+  const s=$('upd-sheet');if(s)keep(s,updCardBody(false));
+  const lg1=$('upd-log');if(lg1&&(end||lg1.scrollTop!==top))lg1.scrollTop=end?lg1.scrollHeight:top;
   clearTimeout(UI.updT);
   if(updBusy()||$('upd-sheet'))UI.updT=setTimeout(updPoll,updBusy()?2000:5000);
 }
@@ -4442,7 +4447,9 @@ mod tests {
         // Only for admins and the right; update and restart ask first.
         assert!(PAGE_HTML.contains("ontoggle=\"UI.updLog=this.open;") && PAGE_HTML.contains("UI.updLog!==undefined?UI.updLog:busy||st.state==='failed'"), "the log stays as the user left it");
         // The log follows its newest line only while a run goes and it is scrolled to the bottom; an update shows its step and a bar.
-        assert!(PAGE_HTML.contains("if(lg1)lg1.scrollTop=end?lg1.scrollHeight:top;") && PAGE_HTML.contains("end=updBusy()&&(!lg0||lg0.scrollHeight-lg0.scrollTop-lg0.clientHeight<24)"));
+        assert!(PAGE_HTML.contains("const keep=(box,html)=>{if(box._h===html)return false;") && PAGE_HTML.contains("if(old&&nu&&old.textContent===nu.textContent)nu.replaceWith(old);"), "no rebuild of an unchanged log");
+        assert!(PAGE_HTML.contains("const ulog2=$('upd-log');if(ulog&&ulog2){if(ulog.textContent===ulog2.textContent)ulog2.replaceWith(ulog);$('upd-log').scrollTop=uy;}"), "not on a page render either");
+        assert!(PAGE_HTML.contains("if(lg1&&(end||lg1.scrollTop!==top))lg1.scrollTop=end?lg1.scrollHeight:top;") && PAGE_HTML.contains("end=updBusy()&&(!lg0||lg0.scrollHeight-lg0.scrollTop-lg0.clientHeight<24)"));
         assert!(PAGE_HTML.contains("const pg=act==='update'&&u.progress") && PAGE_HTML.contains("${esc(pg.stage)}"));
         assert!(PAGE_HTML.contains("const mayServer=()=>D.who.admin||(!!D.who.username&&(D.who.pages||[]).includes('server_update'));"));
         assert!(PAGE_HTML.contains("if(a&&!await askSheet(a[0],a[1],a[2],a[3]))return;"));

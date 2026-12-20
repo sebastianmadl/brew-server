@@ -20,8 +20,10 @@ Version 2.0.9 (pool call rows, RSSI in dBm, SDS delivery reports, TBS marker, up
   marker (offline stays light grey with a dashed ring).
 - **Server settings, software update:** while the server updates, the card
   shows the step it is at and a bar in % (the build counted by the crates
-  compiled so far). While a run goes, its log follows the newest line as
-  long as it is scrolled to the bottom; afterwards it stays where it is read.
+  compiled so far, 100 % once it is built, before the restart). While a run
+  goes, its log follows the newest line as long as it is scrolled to the
+  bottom; afterwards it stays where it is read and can be scrolled while the
+  page refreshes.
 
 Version 2.0.8 (Pluto SDR restart removed from this edition) changes:
 

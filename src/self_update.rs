@@ -104,11 +104,12 @@ fn crates_to_build() -> usize {
 
 /// How far an update run is, from the steps `update.sh` writes into its log
 /// (`==> Fetching`, `==> Building`, ...) and, while it builds, the crates
-/// compiled so far. A guess for the bar on the card, never more than 99 %
-/// before the run has ended.
+/// compiled so far. A guess for the bar on the card: at most 97 % while it
+/// compiles, 100 % once the build is done (restart and check run at 100 %).
 pub fn update_progress(log: &str, crates: usize) -> (&'static str, u32) {
     let mut stage = ("Starting", 2u32);
     let mut compiled = 0usize;
+    let mut built = false;
     for raw in log.lines() {
         // Without the colour codes the script puts around "==>".
         let mut l = String::with_capacity(raw.len());
@@ -121,22 +122,22 @@ pub fn update_progress(log: &str, crates: usize) -> (&'static str, u32) {
             stage = if t.starts_with("Fetching") { ("Fetching", 5) }
                 else if t.starts_with("Updating the checkout") { ("Updating the checkout", 8) }
                 else if t.starts_with("Backing up") { ("Backing up", 10) }
-                else if t.starts_with("Building") { compiled = 0; ("Building", 12) }
-                else if t.starts_with("Restarting") { ("Restarting", 90) }
-                else if t.starts_with("Checking that the server comes up") { ("Checking that the server comes up", 95) }
-                else if t.starts_with("Rolling back") { ("Rolling back", 96) }
+                else if t.starts_with("Building") { compiled = 0; built = false; ("Building", 12) }
+                else if t.starts_with("Restarting") { ("Restarting", 100) }
+                else if t.starts_with("Checking that the server comes up") { ("Checking that the server comes up", 100) }
+                else if t.starts_with("Rolling back") { ("Rolling back", 100) }
                 else { stage };
         } else if stage.0 == "Building" && l.contains("Compiling ") {
             compiled += 1;
         } else if stage.0 == "Building" && l.contains("Finished ") && l.contains("release") {
-            compiled = crates;
+            built = true;
         }
     }
     if stage.0 == "Building" {
-        // 12 % at the start of the build, 88 % when every crate is compiled.
-        stage.1 = 12 + (76 * compiled.min(crates) / crates.max(1)) as u32;
+        // 12 % at the start of the build, up to 97 % by the crates compiled, 100 % when it is done.
+        stage.1 = if built { 100 } else { 12 + (85 * compiled.min(crates) / crates.max(1)) as u32 };
     }
-    (stage.0, stage.1.min(99))
+    (stage.0, stage.1.min(100))
 }
 
 fn write_atomic(dir: &Path, name: &str, content: &str) -> std::io::Result<()> {
@@ -290,16 +291,16 @@ mod tests {
         log += "==> Updating the checkout to e09be90\n==> Backing up to /opt/b\n==> Building the new image (this takes a few minutes)\n";
         assert_eq!(update_progress(&log, 100), ("Building", 12));
         for n in 0..50 { log += &format!("#9 12.3    Compiling crate{n} v1.0.0\n"); }
-        assert_eq!(update_progress(&log, 100), ("Building", 50), "half of the crates: half of the build");
+        assert_eq!(update_progress(&log, 100), ("Building", 54), "half of the crates: half of the build");
         log += "#9 99.0     Finished `release` profile [optimized] target(s) in 1m 39s\n";
-        assert_eq!(update_progress(&log, 100), ("Building", 88));
+        assert_eq!(update_progress(&log, 100), ("Building", 100), "built: full bar before the restart");
         log += "==> Restarting brew-server\n";
-        assert_eq!(update_progress(&log, 100), ("Restarting", 90));
+        assert_eq!(update_progress(&log, 100), ("Restarting", 100));
         log += "==> Checking that the server comes up (up to 60s)\n";
-        assert_eq!(update_progress(&log, 100), ("Checking that the server comes up", 95));
-        // More crates than expected never go past the build's share.
+        assert_eq!(update_progress(&log, 100), ("Checking that the server comes up", 100));
+        // More crates than expected stay below a full bar until the build is done.
         let many = "==> Building\n".to_string() + &"   Compiling x v1\n".repeat(500);
-        assert_eq!(update_progress(&many, 100), ("Building", 88));
+        assert_eq!(update_progress(&many, 100), ("Building", 97));
         assert!(crates_to_build() > 50, "counted from Cargo.lock");
     }
 
