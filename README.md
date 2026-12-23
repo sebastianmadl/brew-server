@@ -93,7 +93,8 @@ status; between stations and to apps a status arrives as a status
 **WAP pages** ([docs/WAP.md](docs/WAP.md)): the *WAP* page (Integrations) builds a menu
 for the browser of the radios, with stations, radios, positions, own HTML
 pages and links, each open for all or only for listed ISSIs. The stations load
-it over the Brew port with their Brew login.
+it over the Brew port with their Brew login. Listed radios can also switch the
+links to other networks (Multi Network) on and off there.
 Talkgroup **pools** can follow a schedule, a group can name the radios that
 may talk on it (the others listen), and ISSI groups collect radios for the
 access lists.
@@ -304,5 +305,5 @@ favicon) are in [assets/logo/](assets/logo/).
 ## Credits
 
 - Joaquin EA5GVK
-- Sebastian OE4SXM ([sebastianmadl](https://github.com/sebastianmadl)) -- the brew-server logo, late entry, carrier registry, handover and individual calls between Basestations, the Brew extensions, dashboard redesign, Routing page and talkgroup pools, login and accounts pages, ISSI and GSSI directory, group access and RX only (`group-access`), WAP pages for radios (`/brew/wap/`), Multi Network (bridges to other networks, visitors, `issi-check`, `mni`), Fleet Control (managing the Basestations from the server), the map rework (markers, docking, tracks, DMO positions), Parrot, RSSI per radio, the apps as Terminal and Basestation logins, the Fleet Control RF kill switch, group SDS between stations, talkers per group and ISSI groups, ending an emergency from the dashboard (`emergency-clear`), late text SDS with their time (`sds-time`), automatic station set-up (`link-announce`), the report interval set by the server (`metrics-interval-v1`)
+- Sebastian OE4SXM ([sebastianmadl](https://github.com/sebastianmadl)) -- the brew-server logo, late entry, carrier registry, handover and individual calls between Basestations, the Brew extensions, dashboard redesign, Routing page and talkgroup pools, login and accounts pages, ISSI and GSSI directory, group access and RX only (`group-access`), WAP pages for radios (`/brew/wap/`, also to switch Multi Network), Multi Network (bridges to other networks, visitors, `issi-check`, `mni`), Fleet Control (managing the Basestations from the server), the map rework (markers, docking, tracks, DMO positions), Parrot, RSSI per radio, the apps as Terminal and Basestation logins, the Fleet Control RF kill switch, group SDS between stations, talkers per group and ISSI groups, ending an emergency from the dashboard (`emergency-clear`), late text SDS with their time (`sds-time`), automatic station set-up (`link-announce`), the report interval set by the server (`metrics-interval-v1`)
 - David Harcus MM7FDM
