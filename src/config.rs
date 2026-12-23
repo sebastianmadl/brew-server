@@ -112,6 +112,10 @@ pub struct Config {
     /// `status_msg`). Edited live on the Status page (no restart).
     #[serde(skip_serializing_if = "StatusConfig::is_unset")]
     pub status: StatusConfig,
+    /// `[wap]`: the pages for the browser of a radio (see `wap`). Edited live
+    /// on the WAP page (no restart).
+    #[serde(skip_serializing_if = "crate::wap::WapConfig::is_unset")]
+    pub wap: crate::wap::WapConfig,
     /// `[multi_network]`: other Brew networks this server connects to itself
     /// and bridges talkgroups with (see `netlink`). Edited live from the
     /// dashboard (no restart).
@@ -1612,6 +1616,7 @@ impl Default for Config {
             link_announce: Default::default(),
             emergency: EmergencyConfig::default(),
             status: StatusConfig::default(),
+            wap: Default::default(),
             multi_network: MultiNetworkConfig::default(),
             coverage: Default::default(),
         }
@@ -1683,6 +1688,7 @@ impl Config {
         validate_group_access(&cfg.group_access)?;
         validate_issi_groups(&cfg.issi_groups, &cfg.group_access)?;
         cfg.status.validate().map_err(|e| anyhow::anyhow!("status: {e}"))?;
+        cfg.wap.validate().map_err(|e| anyhow::anyhow!("wap: {e}"))?;
         cfg.link_announce.validate().map_err(|e| anyhow::anyhow!("link_announce: {e}"))?;
         Ok(cfg)
     }
@@ -1696,6 +1702,7 @@ impl Config {
         validate_group_access(&cfg.group_access)?;
         validate_issi_groups(&cfg.issi_groups, &cfg.group_access)?;
         cfg.status.validate().map_err(|e| anyhow::anyhow!("status: {e}"))?;
+        cfg.wap.validate().map_err(|e| anyhow::anyhow!("wap: {e}"))?;
         cfg.link_announce.validate().map_err(|e| anyhow::anyhow!("link_announce: {e}"))?;
         Ok(cfg)
     }
