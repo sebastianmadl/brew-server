@@ -3696,13 +3696,26 @@ function linkAnnPreview(k){const e=$('la-'+k+'-url');if(e)e.textContent=linkAnnU
 // the switch, address and port of a link that differ from the saved ones are kept in UI.laDraft
 // and drawn again.
 const LA_LINK={tel:'telemetry',ctl:'control'};
-const linkAnnShown=(k,x)=>(UI.laDraft||{})[k]||{enabled:!!x.enabled,host:x.host,port:String(x.port)};
+// While no address is saved, one is proposed from the name this page was opened at: its first
+// label becomes the link's name (brew.example.org -> telemetry.example.org), a bare domain
+// (example.org, example.co.uk) gets the name in front. Nothing is proposed for an IP address
+// or a name without a dot.
+function linkAnnSuggest(k,name){
+  const h=String(name||'').toLowerCase().replace(/\.$/,'');
+  if(!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)||/^[0-9.]+$/.test(h))return '';
+  const p=h.split('.'),bare=p.length===2||(p.length===3&&p[2].length===2&&/^(co|com|or|ac|gv|net|org|edu|gov)$/.test(p[1]));
+  return LA_LINK[k]+'.'+(bare?h:p.slice(1).join('.'));
+}
+const linkAnnBase=(k,x)=>x.host||linkAnnSuggest(k,location.hostname);
+const linkAnnProposed=(k,x,host)=>!x.host&&!!host&&host===linkAnnSuggest(k,location.hostname);
+const linkAnnShown=(k,x)=>(UI.laDraft||{})[k]||{enabled:!!x.enabled,host:linkAnnBase(k,x),port:String(x.port)};
 const linkAnnDirty=()=>Object.keys(UI.laDraft||{}).length>0;
 function linkAnnEdit(k){
   const x=D.linkAnn[LA_LINK[k]],d={enabled:$('la-'+k+'-on').getAttribute('aria-checked')==='true',host:v('la-'+k+'-host'),port:v('la-'+k+'-port')};
   UI.laDraft=UI.laDraft||{};
-  if(d.enabled===!!x.enabled&&d.host===x.host&&d.port===String(x.port))delete UI.laDraft[k];else UI.laDraft[k]=d;
+  if(d.enabled===!!x.enabled&&d.host===linkAnnBase(k,x)&&d.port===String(x.port))delete UI.laDraft[k];else UI.laDraft[k]=d;
   linkAnnPreview(k);
+  const g=$('la-'+k+'-sug');if(g)g.hidden=!linkAnnProposed(k,x,d.host);
   const n=$('la-dirty');if(n)n.hidden=!linkAnnDirty();
 }
 function linkAnnounceCard(){
@@ -3719,9 +3732,9 @@ function linkAnnounceCard(){
      <div style="flex:1 1 auto;min-width:0"><label class="l" for="la-${k}-host">Address (URL or IP)</label><input class="f" id="la-${k}-host" value="${esc(s.host)}" placeholder="e.g. brew.example.org" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" oninput="linkAnnEdit('${k}')"></div>
      <div style="flex:none"><label class="l" for="la-${k}-port">Port</label><input class="f" id="la-${k}-port" type="number" min="1" max="65535" value="${esc(s.port)}" style="width:92px" oninput="linkAnnEdit('${k}')"></div>
     </div>
-    <div class="mut" style="font-size:12px;margin-top:9px">Stations get <b class="m" id="la-${k}-url">${esc(linkAnnText(s.host,s.port))}</b><br>${hint} ${who}</div>
+    <div class="mut" style="font-size:12px;margin-top:9px">Stations get <b class="m" id="la-${k}-url">${esc(linkAnnText(s.host,s.port))}</b><span id="la-${k}-sug"${linkAnnProposed(k,x,s.host)?'':' hidden'}> (proposed from this server's name, not saved yet)</span><br>${hint} ${who}</div>
    </div>`;};
-  return `<div class="card"><div class="ch"><h2>Automatic station set-up</h2>${helpBtn('laauto')}<span class="sp"></span><a data-go="accounts" href="#accounts">Accounts ›</a></div>${helpNote('laauto','A station logs in on Brew and gets the address and port of the telemetry and the control link in the answer. It connects there with its Brew login, so only the Brew server has to be entered on the station. Only logins that are switched on for that link on the <a data-go="accounts" href="#accounts">Accounts</a> page, with the same password as on Brew, get the address; every other station is told not to try. <b>Address</b>: the name stations reach this server at from outside (not the listen address). <b>Port</b>: the port from outside; it starts as the port the listener uses. Always TLS (<code>wss://</code>): the listener, or a proxy in front of it, needs a valid certificate. A release changed later reaches a station at its next Brew login. Stations and servers without this feature work as before. Applies at once, no restart (<code>[link_announce]</code>).')}
+  return `<div class="card"><div class="ch"><h2>Automatic station set-up</h2>${helpBtn('laauto')}<span class="sp"></span><a data-go="accounts" href="#accounts">Accounts ›</a></div>${helpNote('laauto','A station logs in on Brew and gets the address and port of the telemetry and the control link in the answer. It connects there with its Brew login, so only the Brew server has to be entered on the station. Only logins that are switched on for that link on the <a data-go="accounts" href="#accounts">Accounts</a> page, with the same password as on Brew, get the address; every other station is told not to try. <b>Address</b>: the name stations reach this server at from outside (not the listen address). While none is saved, the card proposes <code>telemetry.</code> and <code>control.</code> in front of the domain this page is opened at (<code>brew.example.org</code> gives <code>telemetry.example.org</code> and <code>control.example.org</code>); change it if your names differ, it is only used once it is saved. <b>Port</b>: the port from outside; it starts as the port the listener uses. Always TLS (<code>wss://</code>): the listener, or a proxy in front of it, needs a valid certificate. A release changed later reaches a station at its next Brew login. Stations and servers without this feature work as before. Applies at once, no restart (<code>[link_announce]</code>).')}
    ${block('tel','telemetry',a.telemetry,'Status reports of the stations.')}
    ${block('ctl','control',a.control,'Commands to the stations and Fleet Control.')}
    <div class="svc" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button class="btn pri" onclick="saveLinkAnn()">Save</button><span class="mut" id="la-dirty" style="font-size:12px"${linkAnnDirty()?'':' hidden'}>Changed, not saved yet.</span></div>${msgDiv('la-msg','padding:0 18px 12px')}</div>`;
@@ -3936,12 +3949,19 @@ mod tests {
         assert!(PAGE_HTML.contains("<h2>Automatic station set-up</h2>") && PAGE_HTML.contains("function saveLinkAnn(") && PAGE_HTML.contains("postJ('/api/link-announce'"));
         assert!(PAGE_HTML.contains("set('linkAnn','/api/link-announce')"), "asked with the other admin settings");
         // What is entered stays until it is saved: the page is redrawn by live data and by every "?" button.
-        assert!(PAGE_HTML.contains("const linkAnnShown=(k,x)=>(UI.laDraft||{})[k]||{enabled:!!x.enabled,host:x.host,port:String(x.port)};"), "a redraw shows the unsaved values");
+        assert!(PAGE_HTML.contains("const linkAnnShown=(k,x)=>(UI.laDraft||{})[k]||{enabled:!!x.enabled,host:linkAnnBase(k,x),port:String(x.port)};"), "a redraw shows the unsaved values");
         assert!(PAGE_HTML.contains("const s=linkAnnShown(k,x);") && PAGE_HTML.contains("${tog(k,s.enabled,") && PAGE_HTML.contains("value=\"${esc(s.host)}\"") && PAGE_HTML.contains("value=\"${esc(s.port)}\""), "switch, address and port are drawn from the draft");
         assert!(PAGE_HTML.matches("oninput=\"linkAnnEdit('${k}')\"").count() == 2 && PAGE_HTML.contains("!=='true');linkAnnEdit('${k}')\""), "every control tells the draft");
-        assert!(PAGE_HTML.contains("if(d.enabled===!!x.enabled&&d.host===x.host&&d.port===String(x.port))delete UI.laDraft[k];else UI.laDraft[k]=d;"), "back at the saved values = no draft");
+        assert!(PAGE_HTML.contains("if(d.enabled===!!x.enabled&&d.host===linkAnnBase(k,x)&&d.port===String(x.port))delete UI.laDraft[k];else UI.laDraft[k]=d;"), "back at the saved values = no draft");
         assert!(PAGE_HTML.contains("UI.laDraft=null;setMsg('la-msg','ok','Saved."), "a save ends the draft");
         assert!(PAGE_HTML.contains("id=\"la-dirty\"") && PAGE_HTML.contains(">Changed, not saved yet.</span>"));
+        // while no address is saved, one is proposed from the name the page was opened at
+        assert!(PAGE_HTML.contains("const linkAnnBase=(k,x)=>x.host||linkAnnSuggest(k,location.hostname);"), "a saved address always wins");
+        assert!(PAGE_HTML.contains("return LA_LINK[k]+'.'+(bare?h:p.slice(1).join('.'));"), "telemetry. / control. in place of the first label");
+        assert!(PAGE_HTML.contains("||/^[0-9.]+$/.test(h))return '';"), "nothing is proposed for an IP address");
+        assert!(PAGE_HTML.contains("id=\"la-${k}-sug\"${linkAnnProposed(k,x,s.host)?'':' hidden'}> (proposed from this server's name, not saved yet)</span>"), "a proposal is marked as one");
+        assert!(PAGE_HTML.contains("if(g)g.hidden=!linkAnnProposed(k,x,d.host);"), "the mark goes when the address is changed");
+        assert!(PAGE_HTML.contains("While none is saved, the card proposes <code>telemetry.</code> and <code>control.</code>"), "explained in the card's help");
         assert!(PAGE_HTML.contains("Send the '+name+' address to stations") && PAGE_HTML.contains("Address (URL or IP)"));
         // Graphs and alarms: the report interval, and one line per number field.
         assert!(PAGE_HTML.contains("row('fm-report','Report interval (s)'") && PAGE_HTML.contains("s.report_secs=n('fm-report')"));

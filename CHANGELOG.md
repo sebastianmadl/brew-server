@@ -24,6 +24,12 @@ Version 2.0.11 (automatic station set-up, report interval set by the server) cha
   card stays as entered until it is saved. It went back to the saved value
   whenever the page redrew itself, for example at a tap on a "?". *Changed,
   not saved yet* shows next to Save.
+- **Automatic station set-up, proposed address:** while no address is saved,
+  the card fills in `telemetry.` and `control.` in front of the domain the
+  dashboard is opened at (opened at `brew.example.org`: `telemetry.example.org`
+  and `control.example.org`), marked as a proposal. Change it if your names
+  differ; nothing is sent to stations before it is saved. No proposal when
+  the dashboard is opened by IP address.
 
 Version 2.0.10 (call log: dBm on stations with telemetry) changes:
 

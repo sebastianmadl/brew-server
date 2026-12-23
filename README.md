@@ -106,7 +106,10 @@ its Brew login tells it the address and port of the other two, so only the
 Brew server has to be entered on the station (FlowStation with
 `link-announce`). Only logins released for that link on the **Accounts** page,
 with the same password as on Brew, get the address; every other station is
-told not to try. The address is always `wss://`. Off until switched on;
+told not to try. The address is always `wss://`. While none is saved, the
+card proposes `telemetry.` and `control.` in front of the domain the dashboard
+is opened at (`brew.example.org`: `telemetry.example.org` and
+`control.example.org`); it counts once it is saved. Off until switched on;
 stations and servers without the feature work as before
 ([docs/Brew-Extensions.md](docs/Brew-Extensions.md) 12n).
 
