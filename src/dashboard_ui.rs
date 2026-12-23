@@ -3689,31 +3689,46 @@ async function saveEmergency(){
 }
 // Server settings: the parrot ([parrot], live, no restart).
 // Server settings: the telemetry and control addresses stations are given at their Brew login (live, admins only).
-const linkAnnUrl=k=>{const h=v('la-'+k+'-host').trim(),p=v('la-'+k+'-port');return h?`wss://${h.replace(/^wss:\/\//i,'').replace(/\/+$/,'')}${/:\d+$/.test(h)?'':':'+p}/`:'no address entered yet';};
+const linkAnnText=(host,port)=>{const h=String(host).trim();return h?`wss://${h.replace(/^wss:\/\//i,'').replace(/\/+$/,'')}${/:\d+$/.test(h)?'':':'+port}/`:'no address entered yet';};
+const linkAnnUrl=k=>linkAnnText(v('la-'+k+'-host'),v('la-'+k+'-port'));
 function linkAnnPreview(k){const e=$('la-'+k+'-url');if(e)e.textContent=linkAnnUrl(k);}
+// What is entered stays until it is saved: live data and every "?" button redraw the page, so
+// the switch, address and port of a link that differ from the saved ones are kept in UI.laDraft
+// and drawn again.
+const LA_LINK={tel:'telemetry',ctl:'control'};
+const linkAnnShown=(k,x)=>(UI.laDraft||{})[k]||{enabled:!!x.enabled,host:x.host,port:String(x.port)};
+const linkAnnDirty=()=>Object.keys(UI.laDraft||{}).length>0;
+function linkAnnEdit(k){
+  const x=D.linkAnn[LA_LINK[k]],d={enabled:$('la-'+k+'-on').getAttribute('aria-checked')==='true',host:v('la-'+k+'-host'),port:v('la-'+k+'-port')};
+  UI.laDraft=UI.laDraft||{};
+  if(d.enabled===!!x.enabled&&d.host===x.host&&d.port===String(x.port))delete UI.laDraft[k];else UI.laDraft[k]=d;
+  linkAnnPreview(k);
+  const n=$('la-dirty');if(n)n.hidden=!linkAnnDirty();
+}
 function linkAnnounceCard(){
   const a=D.linkAnn;if(!a)return '';
-  const tog=(id,on,label)=>`<label style="display:flex;gap:10px;align-items:center;font-size:13px;font-weight:600"><button class="tog" role="switch" id="${id}" aria-checked="${!!on}" aria-label="${esc(label)}" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')!=='true')"></button>${label}</label>`;
+  const tog=(k,on,label)=>`<label style="display:flex;gap:10px;align-items:center;font-size:13px;font-weight:600"><button class="tog" role="switch" id="la-${k}-on" aria-checked="${!!on}" aria-label="${esc(label)}" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')!=='true');linkAnnEdit('${k}')"></button>${label}</label>`;
   const block=(k,name,x,hint)=>{
+    const s=linkAnnShown(k,x);
     const who=!x.listener_on?`<span class="chip w">The ${name} listener is switched off</span> Nothing is sent until it is switched on in the config file.`
       :x.open?`The ${name} listener asks for no login: every station gets the address.`
       :`${x.released} login${x.released===1?' gets':'s get'} the address.${x.not_released.length?` Not released (no Brew login of that name, or another password than on Brew): <b class="m">${x.not_released.map(esc).join(', ')}</b>.`:''}`;
     return `<div class="svc" style="display:block">
-    ${tog('la-'+k+'-on',x.enabled,'Send the '+name+' address to stations')}
+    ${tog(k,s.enabled,'Send the '+name+' address to stations')}
     <div style="display:flex;gap:12px;align-items:end;margin-top:14px">
-     <div style="flex:1 1 auto;min-width:0"><label class="l" for="la-${k}-host">Address (URL or IP)</label><input class="f" id="la-${k}-host" value="${esc(x.host)}" placeholder="e.g. brew.example.org" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" oninput="linkAnnPreview('${k}')"></div>
-     <div style="flex:none"><label class="l" for="la-${k}-port">Port</label><input class="f" id="la-${k}-port" type="number" min="1" max="65535" value="${x.port}" style="width:92px" oninput="linkAnnPreview('${k}')"></div>
+     <div style="flex:1 1 auto;min-width:0"><label class="l" for="la-${k}-host">Address (URL or IP)</label><input class="f" id="la-${k}-host" value="${esc(s.host)}" placeholder="e.g. brew.example.org" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" oninput="linkAnnEdit('${k}')"></div>
+     <div style="flex:none"><label class="l" for="la-${k}-port">Port</label><input class="f" id="la-${k}-port" type="number" min="1" max="65535" value="${esc(s.port)}" style="width:92px" oninput="linkAnnEdit('${k}')"></div>
     </div>
-    <div class="mut" style="font-size:12px;margin-top:9px">Stations get <b class="m" id="la-${k}-url">${x.host?esc(`wss://${x.host}:${x.port}/`):'no address entered yet'}</b><br>${hint} ${who}</div>
+    <div class="mut" style="font-size:12px;margin-top:9px">Stations get <b class="m" id="la-${k}-url">${esc(linkAnnText(s.host,s.port))}</b><br>${hint} ${who}</div>
    </div>`;};
   return `<div class="card"><div class="ch"><h2>Automatic station set-up</h2>${helpBtn('laauto')}<span class="sp"></span><a data-go="accounts" href="#accounts">Accounts ›</a></div>${helpNote('laauto','A station logs in on Brew and gets the address and port of the telemetry and the control link in the answer. It connects there with its Brew login, so only the Brew server has to be entered on the station. Only logins that are switched on for that link on the <a data-go="accounts" href="#accounts">Accounts</a> page, with the same password as on Brew, get the address; every other station is told not to try. <b>Address</b>: the name stations reach this server at from outside (not the listen address). <b>Port</b>: the port from outside; it starts as the port the listener uses. Always TLS (<code>wss://</code>): the listener, or a proxy in front of it, needs a valid certificate. A release changed later reaches a station at its next Brew login. Stations and servers without this feature work as before. Applies at once, no restart (<code>[link_announce]</code>).')}
    ${block('tel','telemetry',a.telemetry,'Status reports of the stations.')}
    ${block('ctl','control',a.control,'Commands to the stations and Fleet Control.')}
-   <div class="svc"><button class="btn pri" onclick="saveLinkAnn()">Save</button></div>${msgDiv('la-msg','padding:0 18px 12px')}</div>`;
+   <div class="svc" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button class="btn pri" onclick="saveLinkAnn()">Save</button><span class="mut" id="la-dirty" style="font-size:12px"${linkAnnDirty()?'':' hidden'}>Changed, not saved yet.</span></div>${msgDiv('la-msg','padding:0 18px 12px')}</div>`;
 }
 async function saveLinkAnn(){
   const one=k=>({enabled:$('la-'+k+'-on').getAttribute('aria-checked')==='true',host:v('la-'+k+'-host').trim(),port:Number(v('la-'+k+'-port'))||0});
-  try{D.linkAnn=await postJ('/api/link-announce',{telemetry:one('tel'),control:one('ctl')});setMsg('la-msg','ok','Saved. Stations get it at their next Brew login.');render(true);}catch(e){setMsg('la-msg','err',e.message);}
+  try{D.linkAnn=await postJ('/api/link-announce',{telemetry:one('tel'),control:one('ctl')});UI.laDraft=null;setMsg('la-msg','ok','Saved. Stations get it at their next Brew login.');render(true);}catch(e){setMsg('la-msg','err',e.message);}
 }
 function parrotCard(){
   const p=D.parrot;if(!p)return '';
@@ -3920,6 +3935,13 @@ mod tests {
     fn server_settings_have_the_station_set_up_card_and_explained_fields() {
         assert!(PAGE_HTML.contains("<h2>Automatic station set-up</h2>") && PAGE_HTML.contains("function saveLinkAnn(") && PAGE_HTML.contains("postJ('/api/link-announce'"));
         assert!(PAGE_HTML.contains("set('linkAnn','/api/link-announce')"), "asked with the other admin settings");
+        // What is entered stays until it is saved: the page is redrawn by live data and by every "?" button.
+        assert!(PAGE_HTML.contains("const linkAnnShown=(k,x)=>(UI.laDraft||{})[k]||{enabled:!!x.enabled,host:x.host,port:String(x.port)};"), "a redraw shows the unsaved values");
+        assert!(PAGE_HTML.contains("const s=linkAnnShown(k,x);") && PAGE_HTML.contains("${tog(k,s.enabled,") && PAGE_HTML.contains("value=\"${esc(s.host)}\"") && PAGE_HTML.contains("value=\"${esc(s.port)}\""), "switch, address and port are drawn from the draft");
+        assert!(PAGE_HTML.matches("oninput=\"linkAnnEdit('${k}')\"").count() == 2 && PAGE_HTML.contains("!=='true');linkAnnEdit('${k}')\""), "every control tells the draft");
+        assert!(PAGE_HTML.contains("if(d.enabled===!!x.enabled&&d.host===x.host&&d.port===String(x.port))delete UI.laDraft[k];else UI.laDraft[k]=d;"), "back at the saved values = no draft");
+        assert!(PAGE_HTML.contains("UI.laDraft=null;setMsg('la-msg','ok','Saved."), "a save ends the draft");
+        assert!(PAGE_HTML.contains("id=\"la-dirty\"") && PAGE_HTML.contains(">Changed, not saved yet.</span>"));
         assert!(PAGE_HTML.contains("Send the '+name+' address to stations") && PAGE_HTML.contains("Address (URL or IP)"));
         // Graphs and alarms: the report interval, and one line per number field.
         assert!(PAGE_HTML.contains("row('fm-report','Report interval (s)'") && PAGE_HTML.contains("s.report_secs=n('fm-report')"));

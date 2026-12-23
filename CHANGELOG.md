@@ -20,6 +20,10 @@ Version 2.0.11 (automatic station set-up, report interval set by the server) cha
   minute.
 - **Server settings, Graphs and alarms:** every number field says what it
   does, next to the field.
+- **Fix, Automatic station set-up:** a switch or a field changed on the
+  card stays as entered until it is saved. It went back to the saved value
+  whenever the page redrew itself, for example at a tap on a "?". *Changed,
+  not saved yet* shows next to Save.
 
 Version 2.0.10 (call log: dBm on stations with telemetry) changes:
 
