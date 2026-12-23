@@ -98,6 +98,18 @@ access lists.
 Terminal or Basestation and get the group access verdicts, Multi Network and
 DGNA through their Brew login.
 
+## Automatic station set-up
+
+A station needs three connections to this server: Brew, telemetry and
+control. With **Automatic station set-up** (Server settings) the answer to
+its Brew login tells it the address and port of the other two, so only the
+Brew server has to be entered on the station (FlowStation with
+`link-announce`). Only logins released for that link on the **Accounts** page,
+with the same password as on Brew, get the address; every other station is
+told not to try. The address is always `wss://`. Off until switched on;
+stations and servers without the feature work as before
+([docs/Brew-Extensions.md](docs/Brew-Extensions.md) 12n).
+
 ## Fleet Control
 
 The **Fleet Control** page manages the Basestations (FlowStation) over the
@@ -126,7 +138,8 @@ capability, so older stations and servers keep working.
   *RF on* starts it again (`rf-standby-v1`).
 - **Graphs and alarms**: CPU load, temperatures, ping, radios and calls as 24 h
   graphs; alarms (unreachable, SDR error, temperature, CPU load, missed pings)
-  with acknowledge and a 90-day history.
+  with acknowledge and a 90-day history. The server sets how often the
+  stations report (5 to 60 s, default 60, `metrics-interval-v1`).
 - **Change log and rights**: every action is logged with who did it; the rights
   "Fleet Control visibility" and "Fleet Control management" decide who sees and
   who acts.
@@ -283,5 +296,5 @@ favicon) are in [assets/logo/](assets/logo/).
 ## Credits
 
 - Joaquin EA5GVK
-- Sebastian OE4SXM ([sebastianmadl](https://github.com/sebastianmadl)) -- the brew-server logo, late entry, carrier registry, handover and individual calls between Basestations, the Brew extensions, dashboard redesign, Routing page and talkgroup pools, login and accounts pages, ISSI and GSSI directory, group access and RX only (`group-access`), Multi Network (bridges to other networks, visitors, `issi-check`, `mni`), Fleet Control (managing the Basestations from the server), the map rework (markers, docking, tracks, DMO positions), Parrot, RSSI per radio, the apps as Terminal and Basestation logins, the Fleet Control RF kill switch, group SDS between stations, talkers per group and ISSI groups, ending an emergency from the dashboard (`emergency-clear`), late text SDS with their time (`sds-time`)
+- Sebastian OE4SXM ([sebastianmadl](https://github.com/sebastianmadl)) -- the brew-server logo, late entry, carrier registry, handover and individual calls between Basestations, the Brew extensions, dashboard redesign, Routing page and talkgroup pools, login and accounts pages, ISSI and GSSI directory, group access and RX only (`group-access`), Multi Network (bridges to other networks, visitors, `issi-check`, `mni`), Fleet Control (managing the Basestations from the server), the map rework (markers, docking, tracks, DMO positions), Parrot, RSSI per radio, the apps as Terminal and Basestation logins, the Fleet Control RF kill switch, group SDS between stations, talkers per group and ISSI groups, ending an emergency from the dashboard (`emergency-clear`), late text SDS with their time (`sds-time`), automatic station set-up (`link-announce`), the report interval set by the server (`metrics-interval-v1`)
 - David Harcus MM7FDM

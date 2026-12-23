@@ -418,6 +418,8 @@ pub struct AppState {
     pub status: std::sync::Mutex<crate::status_msg::Book>,
     /// `[parrot]` and its recordings (see `parrot`).
     pub parrot: crate::parrot::Parrot,
+    /// `[link_announce]` as it is right now (see `link_announce`).
+    pub link_announce: std::sync::RwLock<crate::link_announce::LinkAnnounceConfig>,
     /// The last positions per radio for the map (`map_track`).
     pub tracks: std::sync::Mutex<crate::map_track::Tracks>,
     /// The map's coverage layer (see `coverage`) and `[coverage]` as it is right now.
@@ -640,6 +642,7 @@ impl AppState {
         if let Ok(m) = self.map_cfg.read() { cfg.map = *m; }
         if let Ok(c) = self.coverage_cfg.read() { cfg.coverage = c.clone(); }
         cfg.parrot = self.parrot.config();
+        if let Ok(l) = self.link_announce.read() { cfg.link_announce = l.clone(); }
         if let Ok(e) = self.emergency_cfg.read() { cfg.emergency = *e; }
         if let Ok(s) = self.status_cfg.read() { cfg.status = s.clone(); }
         
@@ -725,6 +728,7 @@ impl AppState {
         let status_cfg = config.status.clone();
         let status = crate::status_msg::Book::load((config.storage.enabled && !cfg!(test)).then_some(config.storage.path.as_path()));
         let parrot = crate::parrot::Parrot::new(config.parrot);
+        let link_announce = config.link_announce.clone();
         let tracks = crate::map_track::Tracks::load((config.storage.enabled && !cfg!(test)).then_some(config.storage.path.as_path()), map_cfg.track_points as usize);
         let coverage = crate::coverage::Coverage::load((config.storage.enabled && !cfg!(test)).then_some(config.storage.path.as_path()));
         let coverage_cfg = config.coverage.clone();
@@ -767,6 +771,7 @@ impl AppState {
                 status_cfg: std::sync::RwLock::new(status_cfg),
                 status: std::sync::Mutex::new(status),
                 parrot,
+                link_announce: std::sync::RwLock::new(link_announce),
                 tracks: std::sync::Mutex::new(tracks),
                 coverage: std::sync::Mutex::new(coverage),
                 coverage_cfg: std::sync::RwLock::new(coverage_cfg),

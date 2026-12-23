@@ -2,6 +2,25 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.11 (automatic station set-up, report interval set by the server) changes:
+
+- **Automatic station set-up (`link-announce`):** the answer to a station's
+  Brew login can tell it the address and port of the telemetry and the
+  control listener, so only the Brew server has to be entered on the station.
+  New card on the Server settings page: per link a switch, the address and
+  the port, applied at once without a restart (`[link_announce]`). Only
+  logins that are switched on for that link on the Accounts page, with the
+  same password as on Brew, get the address; every other station is told not
+  to try. Always `wss://`. Off until switched on; stations and servers
+  without the feature work as before.
+- **Report interval (`metrics-interval-v1`):** *Graphs and alarms* has a new
+  field *Report interval (s)*, 5 to 60, default 60. The server tells every
+  station with Fleet Control on how often to send its values, at once and
+  whenever it connects. Stations that cannot take it keep one report a
+  minute.
+- **Server settings, Graphs and alarms:** every number field says what it
+  does, next to the field.
+
 Version 2.0.10 (call log: dBm on stations with telemetry) changes:
 
 - **Calls, RSSI in dBm:** a station on Brew *and* telemetry sends every
