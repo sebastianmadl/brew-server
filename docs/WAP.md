@@ -230,6 +230,10 @@ gets *Text*, so nothing changes there.
   background behind a link. So all text is dark on a light background.
 - A page that is longer than one answer comes in parts, with `<` and `>` between
   them. A part has at most nine entries, one for each number key.
+  On the further parts of the menu key 0 leads back to its first part.
+- How much fits into a part is up to the station. One that sends an answer in
+  several packets to a browser that takes it names the room of two packets, and
+  a part of the menu has nine entries. With one packet it has about seven.
 - What is behind an entry stands at the right edge: in the line of the entry
   where both fit it, else in a line of its own below it. That takes about 60
   octets an entry. Where it would cost the page a further part, as in a menu

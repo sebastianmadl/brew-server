@@ -797,6 +797,7 @@ pub async fn render(state: &Arc<AppState>, cfg: &WapConfig, base: &str, path: &s
         let other = language.other();
         let _ = write!(out, "<a href=\"{all}/{}\">{}</a><br>", other.part(), other.name());
         rows.push(Row::Entry { to: format!("{all}/{}", other.part()), name: other.name().into(), more: String::new(), on: None });
+        rows.push(Row::Start(base.to_owned(), t.back.into()));
         return match dress.page(&rows) {
             Some((style, body)) => ready(&cfg.title, &style, &body),
             None => page(StatusCode::OK, &cfg.title, &out),

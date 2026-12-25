@@ -2,6 +2,16 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.0.16 (WAP: nine entries on the first page of the menu, key 0 leads back) changes:
+
+- **More entries on the first page of the menu:** a radio whose browser takes an
+  answer in several packets now gets up to nine entries on one page, with the
+  counts and arrows still at the right edge. Before, a page ended after about
+  seven. Needs a station that names the larger room (FlowStation v0.8.24 or
+  newer); such a page takes a little longer to arrive.
+- **Key 0 on further pages of the menu** leads back to the first page.
+- The preview on the dashboard shows the menu as such a radio gets it.
+
 Version 2.0.15 (WAP: map below a position) changes:
 
 - **Map on the radio:** *Map* below the position of a radio and the location of
