@@ -1688,7 +1688,7 @@ impl Config {
         validate_group_access(&cfg.group_access)?;
         validate_issi_groups(&cfg.issi_groups, &cfg.group_access)?;
         cfg.status.validate().map_err(|e| anyhow::anyhow!("status: {e}"))?;
-        cfg.wap.validate().map_err(|e| anyhow::anyhow!("wap: {e}"))?;
+        cfg.wap.validate().and_then(|()| cfg.wap.validate_groups(&cfg.issi_groups)).map_err(|e| anyhow::anyhow!("wap: {e}"))?;
         cfg.link_announce.validate().map_err(|e| anyhow::anyhow!("link_announce: {e}"))?;
         Ok(cfg)
     }
@@ -1702,7 +1702,7 @@ impl Config {
         validate_group_access(&cfg.group_access)?;
         validate_issi_groups(&cfg.issi_groups, &cfg.group_access)?;
         cfg.status.validate().map_err(|e| anyhow::anyhow!("status: {e}"))?;
-        cfg.wap.validate().map_err(|e| anyhow::anyhow!("wap: {e}"))?;
+        cfg.wap.validate().and_then(|()| cfg.wap.validate_groups(&cfg.issi_groups)).map_err(|e| anyhow::anyhow!("wap: {e}"))?;
         cfg.link_announce.validate().map_err(|e| anyhow::anyhow!("link_announce: {e}"))?;
         Ok(cfg)
     }
