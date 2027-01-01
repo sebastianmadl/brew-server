@@ -97,6 +97,7 @@ fn app(state: Arc<AppState>) -> Router {
         .route("/api/config/bts-locations/{username}", axum::routing::post(upsert_bts_location).delete(delete_bts_location))
         .route("/api/config/blocked-apps", get(crate::app_block::api_get).post(crate::app_block::api_set))
         .route("/api/config/blocked-apps/honeypot", axum::routing::post(crate::app_block::api_honeypot))
+        .route("/api/config/proxy", get(crate::proxy::api_get).post(crate::proxy::api_set))
         .route("/api/link-announce", get(crate::link_announce::api_get).post(crate::link_announce::api_set))
         .route("/api/update/settings", axum::routing::post(crate::self_update::api_settings))
         .route("/api/sms-center/{id}", axum::routing::delete(sms_center_delete))
@@ -3322,6 +3323,17 @@ mod tests {
         // Automatic station set-up: admins only, applied live and written to the config file.
         let both = |tel: &str| format!(r#"{{"telemetry":{tel},"control":{{"enabled":false,"host":"","port":0}}}}"#);
         let on = both(r#"{"enabled":true,"host":"wss://Brew.Example.org:443/","port":0}"#);
+        // The reverse proxy list: admins only, applied at once and saved.
+        assert!(!http(addr, get("/api/config/proxy", anon)).await.starts_with("HTTP/1.1 200"));
+        assert!(!http(addr, send("POST", "/api/config/proxy", anon, r#"{"trusted_ips":["127.0.0.1"]}"#)).await.starts_with("HTTP/1.1 200"));
+        assert!(state.proxies.trusted().is_empty());
+        let r = http(addr, send("POST", "/api/config/proxy", &adm, r#"{"trusted_ips":["10.0.0.0/8"]}"#)).await;
+        assert!(r.starts_with("HTTP/1.1 400") && state.proxies.trusted().is_empty(), "{r}");
+        let r = http(addr, send("POST", "/api/config/proxy", &adm, r#"{"trusted_ips":["127.0.0.1"]}"#)).await;
+        assert!(r.starts_with("HTTP/1.1 200") && r.contains(r#""trusted_ips":["127.0.0.1"]"#), "{r}");
+        assert_eq!(state.config_snapshot().proxy.trusted_ips, state.proxies.trusted());
+        assert_eq!(state.proxies.trusted().len(), 1);
+
         assert!(!http(addr, get("/api/link-announce", anon)).await.starts_with("HTTP/1.1 200"), "not for the Viewer");
         assert!(!http(addr, send("POST", "/api/link-announce", anon, &on)).await.starts_with("HTTP/1.1 200"));
         assert!(state.link_announce.read().unwrap().is_unset());

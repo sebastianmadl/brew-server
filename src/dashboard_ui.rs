@@ -3146,7 +3146,7 @@ function loadPageData(p,first){
   if(p==='stm')set('stm','/api/status-messages');
   if(p==='wap'&&first&&D.who.admin){set('wap','/api/wap');t[t.length-1].then(()=>{if(D.wap)wpShow('');});}
   if(p==='ha'){set('ha','/api/ha');if(first&&D.who.admin)set('haCfg','/api/config/ha');}
-  if(p==='settings'&&first&&D.who.admin){set('dusers','/api/dashboard-users');set('apps','/api/config/blocked-apps');set('btsLocs','/api/bts-locations?config_only=1');set('mapSet','/api/map');set('parrot','/api/parrot');set('linkAnn','/api/link-announce');set('emgSet','/api/emergencies/settings');}
+  if(p==='settings'&&first&&D.who.admin){set('dusers','/api/dashboard-users');set('apps','/api/config/blocked-apps');set('btsLocs','/api/bts-locations?config_only=1');set('mapSet','/api/map');set('parrot','/api/parrot');set('linkAnn','/api/link-announce');set('proxy','/api/config/proxy');set('emgSet','/api/emergencies/settings');}
   if(t.length)Promise.all(t).then(()=>{if(UI.page===p)render(first);});
 }
 const adminOnly=what=>`<div class="card"><div class="empty">${what} is for admins. <button class="btn" onclick="openLogin(false)">Log in</button></div></div>`;
@@ -3728,6 +3728,7 @@ R.settings=()=>{
    ${emergencyCard()}
    ${updatesRepoCard()}
    ${linkAnnounceCard()}
+   ${proxyCard()}
    ${fleetCfgSettingsCard()}
    ${fleetMonSettingsCard()}
    ${usersCard()}`;
@@ -3977,6 +3978,32 @@ async function saveLinkAnn(){
   const one=k=>({enabled:$('la-'+k+'-on').getAttribute('aria-checked')==='true',host:v('la-'+k+'-host').trim(),port:Number(v('la-'+k+'-port'))||0});
   try{D.linkAnn=await postJ('/api/link-announce',{telemetry:one('tel'),control:one('ctl')});UI.laDraft=null;setMsg('la-msg','ok','Saved. Stations get it at their next Brew login.');render(true);}catch(e){setMsg('la-msg','err',e.message);}
 }
+// Server settings: reverse proxies that may report the client address in X-Real-IP ([proxy], live, admins only).
+// UI.pxIn: text typed but not added yet.
+function proxyCard(){
+  const p=D.proxy;if(!p)return '';
+  const list=p.trusted_ips,prop=p.seen.filter(s=>!s.trusted&&s.with_header),seenOf=ip=>p.seen.find(s=>s.ip===ip);
+  const state=ip=>{const s=seenOf(ip);return !s?'<span class="chip i">Nothing yet</span><span class="sub">no connection since the server started</span>'
+    :s.with_header?`<span class="chip a">Works</span><span class="sub">reports client addresses, last connection ${ago(s.last_ms)} ago</span>`
+    :'<span class="chip w">No X-Real-IP</span><span class="sub">connects, but the proxy does not send the header</span>';};
+  const quiet=!list.length&&!prop.length?p.seen.filter(s=>!s.with_header):[];
+  return `<div class="card"><div class="ch"><h2>Reverse proxy</h2><span class="cnt">${list.length}</span>${helpBtn('proxy')}</div>${helpNote('proxy','If stations and apps reach this server through a reverse proxy (nginx, Nginx Proxy Manager, Caddy, Traefik), the server sees only the address of the proxy. Add that address here, and the server takes the real client address from the <code>X-Real-IP</code> header the proxy sends. It then shows on Overview, Stations and Blocked apps and in the log, for Brew, telemetry and control connections.<br><b>The proxy must set the header itself</b> and overwrite what a client sends, in nginx: <code>proxy_set_header X-Real-IP $remote_addr;</code>. Only add proxies you run yourself: an address in this list can report any client address it likes. Exact addresses only, no ranges and no names. <b>Proposed</b> are only addresses of your own network that already send the header. Without an entry the header is ignored. Applies to new connections at once, no restart (<code>[proxy]</code>).')}
+   <div class="svc">${list.length?'The real client address comes from these proxies.':'<span class="chip i">Off</span> The server shows the address each connection comes from.'}</div>
+   ${prop.map(s=>`<div class="svc" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0"><span class="chip b">Proposed</span> <b class="m">${esc(s.ip)}</b><div class="mut" style="font-size:12px;margin-top:5px">Sends X-Real-IP, last connection ${ago(s.last_ms)} ago. Is this your proxy?</div></div><button class="btn pri" onclick="proxyAdd('${esc(s.ip)}')">Trust this proxy</button></div>`).join('')}
+   ${quiet.length?`<div class="svc mut" style="font-size:12px">Connections from your own network without X-Real-IP: <b class="m">${quiet.slice(0,5).map(s=>esc(s.ip)).join(', ')}</b>. If one of them is your proxy, let it send the header first (see the help).</div>`:''}
+   <div class="tgadd"><input class="f" id="px-in" maxlength="45" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 172.18.0.1" aria-label="Address of the proxy" value="${esc(UI.pxIn||'')}" style="flex:1;min-width:200px" oninput="UI.pxIn=this.value" onkeydown="if(event.key==='Enter')proxyAdd(this.value)"><button class="btn pri" onclick="proxyAdd($('px-in').value)">Add</button></div>
+   ${list.length?`<div class="tw"><table><thead><tr><th>Proxy</th><th>State</th><th></th></tr></thead><tbody>${list.map(ip=>`<tr><td class="m"><b>${esc(ip)}</b></td><td>${state(ip)}</td><td style="text-align:right"><button class="btn" onclick="proxyRemove('${esc(ip)}')">Remove</button></td></tr>`).join('')}</tbody></table></div>`:''}
+   ${msgDiv('px-msg','padding:12px 18px')}</div>`;
+}
+async function proxySave(list,done){
+  try{D.proxy=await postJ('/api/config/proxy',{trusted_ips:list});UI.pxIn='';setMsg('px-msg','ok',done);render(true);return true;}catch(e){setMsg('px-msg','err',e.message);return false;}
+}
+function proxyAdd(raw){
+  const ip=String(raw||'').trim();
+  if(!ip){setMsg('px-msg','err','Enter the address of the proxy.');$('px-in').focus();return;}
+  return proxySave([...D.proxy.trusted_ips,ip],`Saved. New connections through ${ip} show the real client address; open ones when they connect again.`);
+}
+function proxyRemove(ip){return proxySave(D.proxy.trusted_ips.filter(x=>x!==ip),`${ip} is no longer trusted.`);}
 function parrotCard(){
   const p=D.parrot;if(!p)return '';
   const tg=(id,on,lbl,extra)=>`<label style="display:flex;gap:10px;align-items:center;font-size:13px;font-weight:600"><button class="tog" role="switch" id="${id}" aria-checked="${!!on}" onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')!=='true');${extra||''}"></button> ${lbl}</label>`;
@@ -4811,6 +4838,13 @@ mod tests {
         assert!(PAGE_HTML.contains("box('server_update','Server update & restart')"));
         // The source is chosen from the host's list, never typed.
         assert!(PAGE_HTML.contains("<select class=\"f\" id=\"upd-src\"") && !PAGE_HTML.contains("<input class=\"f\" id=\"upd-src\""));
+    }
+
+    #[test]
+    fn the_reverse_proxy_card_proposes_and_saves() {
+        assert!(PAGE_HTML.contains("set('proxy','/api/config/proxy')") && PAGE_HTML.contains("   ${proxyCard()}\n"));
+        assert!(PAGE_HTML.contains("p.seen.filter(s=>!s.trusted&&s.with_header)"), "only what sends the header is proposed");
+        assert!(PAGE_HTML.contains("postJ('/api/config/proxy',{trusted_ips:list})"));
     }
 
     #[test]

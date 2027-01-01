@@ -1,5 +1,17 @@
 # Reverse proxies
 
+## In the dashboard
+
+**Server settings → Reverse proxy** (admins). If a proxy on the own host or
+network already sends `X-Real-IP`, its address is proposed there: check that it
+is your proxy and choose **Trust this proxy**. Otherwise type the address and
+choose **Add**. It applies to new connections at once, without a restart; open
+connections show the new address when they connect again. The card also says
+whether the proxy really sends the header. Addresses from the internet are
+never proposed.
+
+## In the config file
+
 The server does not trust forwarded client addresses by default. To use
 `X-Real-IP`, explicitly list the exact IP addresses from which the proxy
 connects in `[proxy].trusted_ips`:
