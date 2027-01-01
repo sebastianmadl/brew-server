@@ -2,7 +2,7 @@
 //! (`[proxy].trusted_ips`, Server settings, applied at once), and what local
 //! addresses connect with, so the dashboard can propose the proxy's address.
 
-use crate::state::AppState;
+use crate::{config::ProxyConfig, state::AppState};
 use axum::{
     extract::State,
     http::{HeaderMap, StatusCode},
@@ -33,22 +33,27 @@ struct Seen {
 /// The live `[proxy]` list, shared by the Brew, telemetry and control listeners.
 #[derive(Debug, Default)]
 pub struct Proxies {
-    trusted: RwLock<Vec<IpAddr>>,
+    cfg: RwLock<ProxyConfig>,
     seen: Mutex<HashMap<IpAddr, Seen>>,
 }
 
 impl Proxies {
-    pub fn new(trusted: Vec<IpAddr>) -> Self {
-        Self { trusted: RwLock::new(trusted), seen: Mutex::default() }
+    pub fn new(cfg: ProxyConfig) -> Self {
+        Self { cfg: RwLock::new(cfg), seen: Mutex::default() }
     }
 
-    /// The list as saved in `[proxy]`.
-    pub fn trusted(&self) -> Vec<IpAddr> {
-        self.trusted.read().map(|t| t.clone()).unwrap_or_default()
+    /// As saved in `[proxy]`.
+    pub fn config(&self) -> ProxyConfig {
+        self.cfg.read().map(|c| c.clone()).unwrap_or_default()
     }
 
-    pub fn set(&self, ips: Vec<IpAddr>) {
-        if let Ok(mut t) = self.trusted.write() { *t = ips; }
+    pub fn set(&self, cfg: ProxyConfig) {
+        if let Ok(mut c) = self.cfg.write() { *c = cfg; }
+    }
+
+    #[cfg(test)]
+    pub fn trust(&self, ips: &[&str]) {
+        self.set(ProxyConfig { enabled: true, trusted_ips: ips.iter().map(|i| i.parse().unwrap()).collect() });
     }
 
     /// IP address of the client behind `peer`: what a trusted proxy reports in
@@ -60,7 +65,7 @@ impl Proxies {
         let from = peer.ip().to_canonical();
         let reported = reported_ip(headers);
         if is_local(from) { self.note(from, reported.is_some(), crate::telemetry::now_ms()); }
-        let trusted = self.trusted.read().is_ok_and(|t| t.iter().any(|t| t.to_canonical() == from));
+        let trusted = self.cfg.read().is_ok_and(|c| c.enabled && c.trusted_ips.iter().any(|t| t.to_canonical() == from));
         reported.filter(|_| trusted).unwrap_or_else(|| peer.ip())
     }
 
@@ -76,10 +81,11 @@ impl Proxies {
     }
 
     fn view(&self) -> serde_json::Value {
-        let trusted = self.trusted();
+        let ProxyConfig { enabled, trusted_ips: trusted } = self.config();
         let mut seen: Vec<(IpAddr, Seen)> = self.seen.lock().map(|s| s.iter().map(|(i, s)| (*i, *s)).collect()).unwrap_or_default();
         seen.sort_by(|a, b| b.1.with_header.cmp(&a.1.with_header).then(b.1.last_ms.cmp(&a.1.last_ms)));
         serde_json::json!({
+            "enabled": enabled,
             "trusted_ips": trusted,
             "seen": seen.iter().map(|(ip, s)| serde_json::json!({
                 "ip": ip,
@@ -131,22 +137,29 @@ pub async fn api_get(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
 
 #[derive(Debug, serde::Deserialize)]
 pub struct SetRequest {
-    pub trusted_ips: Vec<String>,
+    /// The whole list; left out = unchanged.
+    pub trusted_ips: Option<Vec<String>>,
+    /// The switch; left out = unchanged.
+    pub enabled: Option<bool>,
 }
 
-/// `POST /api/config/proxy` `{trusted_ips}` (admins): replaces the list. Applies
+/// `POST /api/config/proxy` `{trusted_ips, enabled}` (admins), both optional. Applies
 /// to the next connection and is written to the config file without a restart.
 pub async fn api_set(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(req): Json<SetRequest>) -> Response {
     let who = crate::dashboard::access(&state, &headers);
     if !who.admin {
         return (StatusCode::FORBIDDEN, "Only admins may change the reverse proxies").into_response();
     }
-    let ips = match parse_list(&req.trusted_ips) {
-        Ok(i) => i,
-        Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
-    };
-    tracing::warn!(trusted_ips = ?ips, by = who.user.as_deref().unwrap_or("the dashboard"), "trusted reverse proxies changed");
-    state.proxies.set(ips);
+    let mut cfg = state.proxies.config();
+    if let Some(list) = &req.trusted_ips {
+        match parse_list(list) {
+            Ok(i) => cfg.trusted_ips = i,
+            Err(e) => return (StatusCode::BAD_REQUEST, e).into_response(),
+        }
+    }
+    if let Some(on) = req.enabled { cfg.enabled = on; }
+    tracing::warn!(enabled = cfg.enabled, trusted_ips = ?cfg.trusted_ips, by = who.user.as_deref().unwrap_or("the dashboard"), "trusted reverse proxies changed");
+    state.proxies.set(cfg);
     if let Err(e) = crate::dashboard::save_live(&state).await {
         return (StatusCode::INTERNAL_SERVER_ERROR, format!("applied, but writing the config file failed: {e}")).into_response();
     }
@@ -169,11 +182,17 @@ mod tests {
         let peer: SocketAddr = "172.18.0.1:4000".parse().unwrap();
         let h = headers(Some("203.0.113.7"));
         assert_eq!(p.client_ip(peer, &h), peer.ip());
-        p.set(vec!["172.18.0.1".parse().unwrap()]);
+        p.trust(&["172.18.0.1"]);
         assert_eq!(p.client_ip(peer, &h).to_string(), "203.0.113.7");
         // The same proxy on a listener bound to [::].
         assert_eq!(p.client_ip("[::ffff:172.18.0.1]:4000".parse().unwrap(), &h).to_string(), "203.0.113.7");
-        p.set(Vec::new());
+        // Switched off: the header is ignored, the list stays.
+        p.set(ProxyConfig { enabled: false, ..p.config() });
+        assert_eq!(p.client_ip(peer, &h), peer.ip());
+        assert_eq!(p.view()["trusted_ips"][0], "172.18.0.1");
+        p.set(ProxyConfig { enabled: true, ..p.config() });
+        assert_eq!(p.client_ip(peer, &h).to_string(), "203.0.113.7");
+        p.trust(&[]);
         assert_eq!(p.client_ip(peer, &h), peer.ip());
     }
 

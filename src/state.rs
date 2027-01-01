@@ -668,7 +668,7 @@ impl AppState {
         if let Ok(m) = self.map_cfg.read() { cfg.map = *m; }
         if let Ok(c) = self.coverage_cfg.read() { cfg.coverage = c.clone(); }
         cfg.parrot = self.parrot.config();
-        cfg.proxy.trusted_ips = self.proxies.trusted();
+        cfg.proxy = self.proxies.config();
         if let Ok(l) = self.link_announce.read() { cfg.link_announce = l.clone(); }
         if let Ok(e) = self.emergency_cfg.read() { cfg.emergency = *e; }
         if let Ok(s) = self.status_cfg.read() { cfg.status = s.clone(); }
@@ -758,7 +758,7 @@ impl AppState {
         let status = crate::status_msg::Book::load((config.storage.enabled && !cfg!(test)).then_some(config.storage.path.as_path()));
         let parrot = crate::parrot::Parrot::new(config.parrot);
         let link_announce = config.link_announce.clone();
-        let proxies = std::sync::Arc::new(crate::proxy::Proxies::new(config.proxy.trusted_ips.clone()));
+        let proxies = std::sync::Arc::new(crate::proxy::Proxies::new(config.proxy.clone()));
         let wap_languages = crate::wap::Languages::load((config.storage.enabled && !cfg!(test)).then_some(config.storage.path.as_path()));
         let tracks = crate::map_track::Tracks::load((config.storage.enabled && !cfg!(test)).then_some(config.storage.path.as_path()), map_cfg.track_points as usize);
         let coverage = crate::coverage::Coverage::load((config.storage.enabled && !cfg!(test)).then_some(config.storage.path.as_path()));

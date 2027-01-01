@@ -21,6 +21,7 @@ call_inactivity_timeout_seconds = 60
 # Without this list (the default), all X-Real-IP headers are ignored.
 # Can also be set in the dashboard: Server settings, Reverse proxy.
 # [proxy]
+# enabled = true          # false: ignore the header, keep the list
 # trusted_ips = ["127.0.0.1", "::1"]
 
 [tls]

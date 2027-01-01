@@ -744,7 +744,7 @@ mod tests {
     fn x_real_ip_only_from_an_explicitly_trusted_proxy_and_one_bare_ip() {
         use super::SocketAddr;
         use std::net::IpAddr;
-        let effective_remote_ip = |peer, headers: &axum::http::HeaderMap, trusted: &[IpAddr]| crate::proxy::Proxies::new(trusted.to_vec()).client_ip(peer, headers);
+        let effective_remote_ip = |peer, headers: &axum::http::HeaderMap, trusted: &[IpAddr]| crate::proxy::Proxies::new(crate::config::ProxyConfig { enabled: true, trusted_ips: trusted.to_vec() }).client_ip(peer, headers);
         let peer = "127.0.0.1:50000".parse::<SocketAddr>().unwrap();
         let trusted = ["127.0.0.1".parse().unwrap()];
         // The header is ignored unless the socket peer is explicitly trusted.
@@ -793,7 +793,7 @@ mod tests {
         use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
         let state = AppState::for_test();
-        state.proxies.set(vec!["127.0.0.1".parse().unwrap()]);
+        state.proxies.trust(&["127.0.0.1"]);
         state.brew_auth.store(true, std::sync::atomic::Ordering::SeqCst);
         let app = axum::Router::new()
             .route("/brew", get(brew_discovery))
@@ -1367,7 +1367,7 @@ mod tests {
         use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
         let state = AppState::for_test();
-        state.proxies.set(vec!["127.0.0.1".parse().unwrap()]);
+        state.proxies.trust(&["127.0.0.1"]);
         assert!(!state.brew_auth_enabled());
         let app = axum::Router::new().route("/brew", get(brew_discovery)).with_state(state.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

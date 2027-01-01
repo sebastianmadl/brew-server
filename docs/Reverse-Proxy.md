@@ -7,8 +7,13 @@ network already sends `X-Real-IP`, its address is proposed there: check that it
 is your proxy and choose **Trust this proxy**. Otherwise type the address and
 choose **Add**. It applies to new connections at once, without a restart; open
 connections show the new address when they connect again. The card also says
-whether the proxy really sends the header. Addresses from the internet are
-never proposed.
+whether the proxy really sends the header. The switch in the title bar turns it
+off and on; the list is kept (`enabled = false` in the config file). Addresses
+from the internet are never proposed.
+
+Admins see the client addresses. For another user tick *IP addresses of
+stations and apps* under **Dashboard users**, see
+[Dashboard-Users.md](Dashboard-Users.md).
 
 ## In the config file
 

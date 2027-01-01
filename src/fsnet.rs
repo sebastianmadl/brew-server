@@ -172,7 +172,7 @@ mod tests {
             subprotocol: "test-subproto",
             users,
             tls: TlsConfig::default(),
-            proxies: Arc::new(crate::proxy::Proxies::new(vec!["127.0.0.1".parse().unwrap()])),
+            proxies: Arc::new(crate::proxy::Proxies::new(crate::config::ProxyConfig { enabled: true, trusted_ips: vec!["127.0.0.1".parse().unwrap()] })),
             extensions: None,
         };
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
