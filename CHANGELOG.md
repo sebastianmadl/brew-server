@@ -2,6 +2,23 @@
 
 All notable changes to brew-server, newest first.
 
+Version 2.1.3 (Real client addresses behind a reverse proxy) changes:
+
+- **Trusted reverse proxies (`[proxy].trusted_ips`):** Brew, telemetry and
+  control connections that come through a listed proxy take the client's
+  address from `X-Real-IP`, and the dashboard shows it. Off by default: without
+  the list the header is ignored. Only exact IP addresses, no ranges, and
+  `X-Forwarded-For` is not used. See docs/Reverse-Proxy.md.
+
+Version 2.1.2 (Hanging up a group call reaches every station) changes:
+
+- **Group call ended by the user who started it (`group-release`):** when that
+  user hangs up, the server now passes it on and the other stations end the
+  call at once instead of after their hang time. If the group is in use again,
+  nothing is ended. Needs a FlowStation that knows `group-release` on both
+  sides; other stations, apps and linked networks work as before. Protocol in
+  docs/Brew-Extensions.md 12o. Tested on air with two stations.
+
 Version 2.1.1 (WAP: menu entries linked to ISSI groups) changes:
 
 - **ISSI groups for WAP entries:** *Only these* of a menu entry now keeps the
